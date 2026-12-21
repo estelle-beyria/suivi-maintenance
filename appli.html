@@ -314,7 +314,7 @@ a.btn{text-decoration:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 14:58</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 15:11</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -1231,7 +1231,7 @@ function route(){
   const R = {
     '': ()=>viewHome(V), courante: ()=>viewCourante(V), fiche: ()=>viewFicheForm(V, a1, a2),
     preventif: ()=>viewPrev(V, a1, a2, a3), demandes: ()=>viewDemandes(V), demande: ()=>viewDemandeForm(V, a1, a2),
-    machines: ()=>viewMachines(V), machine: ()=>viewMachine(V, a1), stock: ()=>viewStock(V), article: ()=>viewArticle(V, a1),
+    machines: ()=>viewMachines(V), machine: ()=>viewMachine(V, a1), stock: ()=>a1==='utilisees'?viewUsage(V):a1==='inventaire'?viewInventaire(V):viewStock(V), article: ()=>viewArticle(V, a1),
     indicateurs: ()=>viewIndic(V), parametres: ()=>viewSettings(V, a1)
   };
   (R[page] || R[''])();
@@ -1832,6 +1832,7 @@ function viewMachine(V, n){
       <div class="note">Taux par mois : ${ih.map((h,k)=>h&&ht[k]?`<span ${h/ht[k]>seuil?'style="color:var(--crit);font-weight:600"':''}>${MOIS[k]} ${fmtP(h/ht[k])}</span>`:'').filter(Boolean).join(' · ')||'aucune indisponibilité'}</div></div></div>
   </div>
   ${s.open.length?`<div class="card" style="margin-top:16px"><div class="card-h"><h3>Fiches ouvertes</h3></div><div class="card-b">${s.open.map(openRow).join('')}</div></div>`:''}
+  ${usageMachineBlock(n)}
   ${plans.length?`<div class="card" style="margin-top:16px"><div class="card-h"><h3>Préventif</h3></div><div class="card-b">${plans.map(({p,i})=>prevRow(p,i)).join('')}</div></div>`:''}
   <div class="card" style="margin-top:16px"><div class="card-h"><h3>Historique des interventions</h3><span class="sub">${list.length}</span></div><div class="card-b"><div class="timeline">
     ${list.map(i=>`<div class="tl-item" style="--c:${TYPE_COL[i.type]||'#8a93a0'}" onclick="openFiche('${esc(i.id)}')"><b>${frDT(i.debut)} · fiche ${esc(ficheLabel(i))}</b> ${typeTag(i.type)} ${ficheRes(i)} ${etatBadge(i)}<div class="muted">${esc(i.nature||'')} · ${esc(inters(i).join(', '))} — ${esc(i.description||'')}${journal(i).length?` · <b>journal : ${journal(i).length} journée(s)</b>`:''}</div></div>`).join('') || '<div class="muted">Aucune intervention</div>'}</div></div></div>
@@ -1889,7 +1890,7 @@ function viewStock(V){
   if(MISSING.has('art')){ setTitle('Stock pièces'); V.innerHTML='<div class="empty">Les tableaux T_Articles et T_Mouvements_Stock n\'existent pas dans ce fichier.</div>'; return; }
   setTitle('Stock pièces', `<button class="btn pri" onclick="editArticle(null)">${svgI('plus')}Nouvel article</button>`);
   const val = DB.art.reduce((a,x)=>a+Math.max(0,stockOf(x.ref_article))*(+x.prix_unitaire||0),0);
-  V.innerHTML = `<div class="grid g4">${kpi('Articles', DB.art.filter(actif).length)}${kpi('Sous le stock mini', stockBas().length, '', stockBas().length?'alert':'')}${kpi('Valeur du stock', fmtE(val), 'si prix renseignés')}${kpi('Mouvements', DB.mvt.length)}</div>
+  V.innerHTML = `${stockTabs('stock')}<div class="grid g4">${kpi('Articles', DB.art.filter(actif).length)}${kpi('Sous le stock mini', stockBas().length, '', stockBas().length?'alert':'')}${kpi('Valeur du stock', fmtE(val), 'si prix renseignés')}${kpi('Mouvements', DB.mvt.length)}</div>
   <div class="card" style="margin-top:16px"><div class="card-b"><div class="filters"><input type="search" placeholder="Rechercher un article" value="${esc(SF.q)}" oninput="SF.q=this.value;drawStock()"><label class="chk"><input type="checkbox" ${SF.bas?'checked':''} onchange="SF.bas=this.checked;drawStock()"> seulement sous le mini</label><span style="flex:1"></span><button class="btn sm" onclick="exportStock()">Exporter (Excel)</button></div><div id="stab"></div></div></div>
   <p class="note">Le stock est calculé par l'appli : stock initial + entrées − sorties ± inventaires. Les sorties sont créées automatiquement quand on ajoute une pièce dans une fiche ou un préventif.</p>`;
   drawStock();
@@ -1998,6 +1999,113 @@ function demToFiche(id){ const d = DB.dem.find(x=>x.id_demande===id);
   const q = new URLSearchParams({machine:d.num_machine||'', dem:id, desc:d.description||'', prio:d.priorite||'', etat: norm(d.machine_arretee)==='oui' ? "A l'arrêt en attente" : '', debut:d.date_demande||''}).toString().replace(/\+/g,'%20');
   closeDrawer(); go('#/fiche/new/'+q); }
 function delDemande(id){ const d = DB.dem.find(x=>x.id_demande===id); if(d && confirm('Supprimer cette demande ?')){ dbDel('dem', d); closeDrawer(); route(); } }
+
+/* ---------- pièces utilisées (stock et hors stock) par machine ---------- */
+function stockTabs(on){ return `<div class="tabs"><a href="#/stock" class="${on==='stock'?'on':''}">Stock</a><a href="#/stock/utilisees" class="${on==='usage'?'on':''}">Pièces utilisées</a><a href="#/stock/inventaire" class="${on==='inv'?'on':''}">Inventaire</a></div>`; }
+function piecesUsage(){
+  const c = idx(); if(c.usage) return c.usage;
+  const byNum = new Map(DB.inter.map(i=>[i.num_fiche, i]));
+  const out = [];
+  for(const m of DB.mvt){
+    if(m.type!=='Sortie' && m.type!=='Hors stock') continue;
+    const hs = m.type==='Hors stock';
+    let machine = '', fiche = null, src = 'Fiche';
+    if(m.num_fiche){ fiche = byNum.get(m.num_fiche); machine = fiche?.num_machine || ''; }
+    else if(m.id_realisation_prev){ src = 'Préventif'; const r = DB.real.find(x=>x.id_realisation===m.id_realisation_prev); const pl = r && DB.plan.find(x=>String(x.id_plan)===String(r.id_plan)); machine = pl?.num_machine || ''; }
+    const a = hs ? null : articleOf(m.ref_article);
+    const label = hs ? (m.commentaire||m.ref_article||'?') : (a?.designation || m.ref_article);
+    out.push({date:m.date, hs, label, ref:m.ref_article||'', four: hs ? m.fournisseur : (a?.fournisseur||''), cde:m.num_cde||'', qte:Math.abs(+m.quantite||0), machine, fiche, num:m.num_fiche||'', src, key: hs ? 'H|'+norm(m.ref_article||m.commentaire) : 'S|'+norm(m.ref_article)});
+  }
+  for(const i of DB.inter){ // pièces saisies dans l'ancienne appli (BD2)
+    if(!i.mat_designation && !i.mat_reference) continue;
+    if(DB.mvt.some(m=>m.num_fiche===i.num_fiche && /BD2/.test(m.origine||''))) continue; // déjà reprise comme article de stock
+    out.push({date:i.debut, hs:true, label:i.mat_designation||i.mat_reference, ref:i.mat_reference||'', four:i.mat_fournisseur||'', cde:i.mat_num_cde||'', qte:+i.mat_qte_utilisee||0, machine:i.num_machine, fiche:i, num:i.num_fiche, src:'BD2', key:'H|'+norm(i.mat_reference||i.mat_designation)});
+  }
+  return c.usage = out.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+}
+let UF = {q:'', year:'', machine:'', type:'', vue:'piece'};
+function viewUsage(V){
+  setTitle('Stock pièces');
+  const ms = [...new Set(piecesUsage().map(u=>u.machine).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
+  V.innerHTML = `${stockTabs('usage')}
+  <div class="filters"><input type="search" placeholder="Rechercher une pièce, une référence, un fournisseur" value="${esc(UF.q)}" oninput="UF.q=this.value;drawUsage()">
+    <select onchange="UF.year=this.value;drawUsage()"><option value="">Toutes années</option>${years().map(y=>`<option ${y===UF.year?'selected':''}>${y}</option>`).join('')}</select>
+    <select onchange="UF.machine=this.value;drawUsage()"><option value="">Toutes machines</option>${ms.map(n=>`<option value="${esc(n)}" ${n===UF.machine?'selected':''}>${esc(machLabel(n))}</option>`).join('')}</select>
+    <select onchange="UF.type=this.value;drawUsage()">${opts(['Pièces du stock','Pièces hors stock'],UF.type,{blankLabel:'Stock et hors stock'})}</select>
+    <select onchange="UF.vue=this.value;drawUsage()"><option value="piece" ${UF.vue==='piece'?'selected':''}>Vue par pièce</option><option value="detail" ${UF.vue==='detail'?'selected':''}>Vue détaillée</option></select>
+    <span style="flex:1"></span><button class="btn sm" onclick="exportUsage()">Exporter (Excel)</button></div>
+  <div class="card"><div class="card-b" id="utab"></div></div>
+  <p class="note">Toutes les pièces sorties sur les fiches et les préventifs, y compris les pièces hors stock et celles saisies dans l'ancienne appli (BD2). En vue par pièce, une pièce utilisée sur plusieurs machines est marquée « commune ».</p>`;
+  drawUsage();
+}
+function usageFiltered(){
+  const q = norm(UF.q);
+  return piecesUsage().filter(u=>(!UF.year || String(u.date).startsWith(UF.year)) && (!UF.machine || u.machine===UF.machine)
+    && (!UF.type || (UF.type==='Pièces hors stock') === u.hs) && (!q || norm([u.label,u.ref,u.four,u.cde,u.machine,machineOf(u.machine).nom_machine].join(' ')).includes(q)));
+}
+function usageGroups(l){
+  const g = new Map();
+  for(const u of l){ let x = g.get(u.key); if(!x){ x = {label:u.label, ref:u.ref, hs:u.hs, four:u.four, qte:0, n:0, machines:new Map(), last:u.date}; g.set(u.key, x); }
+    x.qte += u.qte; x.n++; if(u.machine) x.machines.set(u.machine, (x.machines.get(u.machine)||0)+u.qte); if(String(u.date)>String(x.last)) x.last = u.date; if(!x.four && u.four) x.four = u.four; }
+  return [...g.values()].sort((a,b)=>b.machines.size-a.machines.size || b.n-a.n);
+}
+const machChip = (n, q) => `<a class="chip" style="text-decoration:none;margin:2px" href="#/machine/${encodeURIComponent(n)}" title="${esc(machineOf(n).nom_machine)}">${esc(n)} ${esc(machineOf(n).nom_machine)}${q!=null?` · ${fmtN(q,2)}`:''}</a>`;
+function drawUsage(){
+  const l = usageFiltered(), el = $('#utab');
+  if(!l.length){ el.innerHTML = '<div class="empty">Aucune pièce utilisée avec ces filtres.</div>'; return; }
+  if(UF.vue==='detail'){
+    el.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Pièce</th><th>Réf.</th><th></th><th class="num">Qté</th><th>Machine</th><th>Fiche</th><th>Fournisseur / cde</th></tr></thead><tbody>
+    ${l.map(u=>`<tr><td>${frDate(u.date)}</td><td><b>${esc(u.label)}</b></td><td>${esc(u.ref)}</td><td>${u.hs?'<span class="badge b-mute">hors stock</span>':'<span class="badge b-info">stock</span>'}</td><td class="num">${u.qte?fmtN(u.qte,2):''}</td><td>${u.machine?machChip(u.machine):'—'}</td><td>${u.fiche?`<a href="javascript:openFiche('${esc(u.fiche.id)}')">${esc(u.num)}</a>`:esc(u.src)}</td><td>${esc([u.four, u.cde?'cde '+u.cde:''].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`;
+    return;
+  }
+  const g = usageGroups(l);
+  el.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pièce</th><th>Réf.</th><th></th><th class="num">Qté totale</th><th class="num">Utilisations</th><th>Machines</th><th>Dernière fois</th></tr></thead><tbody>
+  ${g.map(x=>`<tr><td><b>${esc(x.label)}</b>${x.four?`<br><span class="muted">${esc(x.four)}</span>`:''}</td><td>${esc(x.ref)}</td><td>${x.hs?'<span class="badge b-mute">hors stock</span>':'<span class="badge b-info">stock</span>'}${x.machines.size>1?' <span class="badge b-warn">commune</span>':''}</td><td class="num">${x.qte?fmtN(x.qte,2):''}</td><td class="num">${x.n}</td><td>${[...x.machines].map(([n,q])=>machChip(n,q)).join('')||'—'}</td><td>${frDate(x.last)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function exportUsage(){
+  const l = usageFiltered(), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, sheetOf(usageGroups(l).map(x=>({'Pièce':x.label, 'Réf.':x.ref, 'Type':x.hs?'Hors stock':'Stock', 'Fournisseur':x.four, 'Qté totale':x.qte, 'Utilisations':x.n, 'Nb machines':x.machines.size, 'Machines':[...x.machines.keys()].map(n=>machLabel(n)).join(' ; '), 'Dernière fois':frDate(x.last)}))), 'Par pièce');
+  XLSX.utils.book_append_sheet(wb, sheetOf(l.map(u=>({'Date':frDate(u.date), 'Pièce':u.label, 'Réf.':u.ref, 'Type':u.hs?'Hors stock':'Stock', 'Qté':u.qte, 'Machine':u.machine, 'Nom machine':u.machine?machineOf(u.machine).nom_machine:'', 'Fiche':u.num||u.src, 'Fournisseur':u.four, 'N° cde':u.cde}))), 'Détail');
+  XLSX.writeFile(wb, `pieces_utilisees_${ymd(new Date())}.xlsx`);
+}
+function usageMachineBlock(n){
+  const l = piecesUsage().filter(u=>u.machine===String(n)); if(!l.length) return '';
+  const g = usageGroups(l);
+  return `<div class="card" style="margin-top:16px"><div class="card-h"><h3>Pièces utilisées sur cette machine</h3><span class="sub">${g.length}</span><span class="sp"></span><a class="btn sm" href="javascript:UF={q:'',year:'',machine:'${esc(n)}',type:'',vue:'detail'};go('#/stock/utilisees')">Détail</a></div><div class="card-b">
+    ${g.map(x=>{ const autres = [...usageGroups(piecesUsage().filter(u=>u.key===l.find(z=>z.label===x.label&&z.ref===x.ref)?.key))[0]?.machines.keys()||[]].filter(m=>m!==String(n));
+      return `<div class="alert-row"><span class="badge ${x.hs?'b-mute':'b-info'}">${x.hs?'hors stock':'stock'}</span><div class="t"><b>${esc(x.label)}${x.ref?` · ${esc(x.ref)}`:''} × ${fmtN(x.qte,2)}</b><span>${x.n} utilisation(s), dernière le ${frDate(x.last)}${autres.length?` · aussi utilisée sur : ${autres.map(m=>esc(m+' '+machineOf(m).nom_machine)).join(', ')}`:''}</span></div></div>`; }).join('')}</div></div>`;
+}
+
+/* ---------- inventaire : saisie des quantités comptées, mise à jour du stock ---------- */
+let INV = {};
+function viewInventaire(V){
+  setTitle('Stock pièces');
+  const arts = DB.art.filter(actif).sort((a,b)=>String(a.emplacement||'').localeCompare(String(b.emplacement||''))||String(a.designation).localeCompare(String(b.designation)));
+  V.innerHTML = `${stockTabs('inv')}
+  <div class="filters"><label class="muted">Date de l'inventaire</label><input type="date" id="inv_date" value="${ymd(new Date())}" style="max-width:170px">
+    <span style="flex:1"></span><button class="btn" onclick="printInventaire()">Imprimer la feuille de comptage</button><button class="btn pri" onclick="validerInventaire()">Valider l'inventaire</button></div>
+  <div class="card"><div class="card-b">${arts.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Emplacement</th><th>Réf.</th><th>Désignation</th><th class="num">Stock calculé</th><th class="num">Quantité comptée</th><th class="num">Écart</th></tr></thead><tbody>
+    ${arts.map(a=>{ const s = stockOf(a.ref_article), r = esc(a.ref_article); return `<tr><td>${esc(a.emplacement||'')}</td><td><b>${r}</b></td><td>${esc(a.designation)}</td><td class="num">${fmtN(s,2)} ${esc(a.unite||'')}</td>
+      <td class="num"><input type="number" min="0" step="any" style="width:100px" value="${INV[a.ref_article]??''}" placeholder="—" oninput="INV['${r}']=this.value;invEcart('${r}',${s})"></td><td class="num" id="ec_${r}">${invTxt(INV[a.ref_article], s)}</td></tr>`; }).join('')}
+  </tbody></table></div>`:'<div class="empty">Aucun article actif.</div>'}</div></div>
+  <p class="note">Saisis seulement les articles comptés : ceux laissés vides ne changent pas. À la validation, l'appli crée pour chaque écart un mouvement « Inventaire » (compté − calculé) : le stock repart de la quantité comptée et l'historique garde la trace de l'écart. Les saisies restent en mémoire si tu changes d'écran avant de valider.</p>`;
+}
+function invTxt(v, s){ if(v===''||v==null) return ''; const d = +v - s; return d===0 ? '<span class="badge b-ok">OK</span>' : `<span class="badge ${d<0?'b-crit':'b-warn'}">${d>0?'+':''}${fmtN(d,2)}</span>`; }
+function invEcart(r, s){ const el = document.getElementById('ec_'+r); if(el) el.innerHTML = invTxt(INV[r], s); }
+function validerInventaire(){
+  const d = $('#inv_date').value || ymd(new Date());
+  const lignes = Object.entries(INV).filter(([r,v])=>v!=='' && v!=null && articleOf(r));
+  if(!lignes.length) return toast('Aucune quantité saisie');
+  const ecarts = lignes.map(([r,v])=>({r, v:+v, s:stockOf(r)})).filter(x=>x.v-x.s!==0);
+  if(!confirm(`${lignes.length} article(s) compté(s), dont ${ecarts.length} avec un écart. Valider l'inventaire du ${frDate(d)} ?`)) return;
+  for(const x of ecarts) dbAdd('mvt', {id_mouvement:stamp('M'), date:`${d}T${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`, ref_article:x.r, type:'Inventaire', quantite:x.v-x.s, num_fiche:'', id_realisation_prev:'', fournisseur:'', num_cde:'', commentaire:`Inventaire du ${frDate(d)} : compté ${fmtN(x.v,2)} (stock calculé ${fmtN(x.s,2)})`, saisi_par:USER, origine:'Appli'});
+  INV = {}; toast(`Inventaire validé : ${ecarts.length} écart(s) enregistré(s)`); go('#/stock');
+}
+function printInventaire(){
+  const arts = DB.art.filter(actif).sort((a,b)=>String(a.emplacement||'').localeCompare(String(b.emplacement||''))||String(a.designation).localeCompare(String(b.designation)));
+  $('#print').innerHTML = `<h1>Inventaire des pièces de maintenance — ${frDate($('#inv_date').value)}</h1><table><tr><th>Emplacement</th><th>Réf.</th><th>Désignation</th><th>Unité</th><th>Stock calculé</th><th style="width:120px">Compté</th></tr>${arts.map(a=>`<tr><td>${esc(a.emplacement||'')}</td><td>${esc(a.ref_article)}</td><td>${esc(a.designation)}</td><td>${esc(a.unite||'')}</td><td>${fmtN(stockOf(a.ref_article),2)}</td><td></td></tr>`).join('')}</table><p>Compté par : ____________________ &nbsp; Le : ____________</p>`;
+  document.body.classList.add('pf'); window.print(); setTimeout(()=>document.body.classList.remove('pf'), 500);
+}
 
 /* =================== Indicateurs (ISO / revue de direction) =================== */
 let HM_ALL = false;
