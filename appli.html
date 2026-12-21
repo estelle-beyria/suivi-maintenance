@@ -312,6 +312,11 @@ a.btn{text-decoration:none}
 .aide summary{list-style:none}.aide summary::-webkit-details-marker{display:none}.aide .card-b{line-height:1.55}.aide li{margin:3px 0}
 @media print{.aide{break-inside:avoid}.aide[open] summary,.aide summary{display:block}details.aide>div{display:block!important}}
 
+body.simple .side, body.simple .bnav, body.simple #netchip{display:none!important}
+body.simple .main{margin-left:0!important}
+body.simple .content{max-width:640px;margin:0 auto}
+.bigok{text-align:center;padding:30px 10px}.bigok .ic{font-size:54px}
+
 </style>
 </head>
 <body>
@@ -319,7 +324,7 @@ a.btn{text-decoration:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 15:49</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:01</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -3586,13 +3591,14 @@ function route(){
   if(!BOOTED) return;
   closeDrawer(); closeModal(); if(!USER && DB.interv) setTimeout(askUser, 50);
   renderNav(); updateNet(); $('#topctl').innerHTML='';
+  document.body.classList.toggle('simple', (location.hash||'').startsWith('#/signaler'));
   const h = (location.hash||'#/').slice(2); RAWSEG = h.split('/'); const [page, a1, a2, a3] = h.split('/').map(x=>decodeURIComponent(x||''));
   const V = $('#view'); window.scrollTo(0,0);
   const R = {
     '': ()=>viewHome(V), courante: ()=>viewCourante(V), fiche: ()=>viewFicheForm(V, a1, a2),
     preventif: ()=>viewPrev(V, a1, a2, a3), demandes: ()=>viewDemandes(V), demande: ()=>viewDemandeForm(V, a1, a2),
     machines: ()=>viewMachines(V), machine: ()=>viewMachine(V, a1), stock: ()=>a1==='utilisees'?viewUsage(V):a1==='inventaire'?viewInventaire(V):viewStock(V), article: ()=>viewArticle(V, a1),
-    indicateurs: ()=>viewIndic(V), parametres: ()=>viewSettings(V, a1), qr: ()=>viewQR(V, a1), heures: ()=>viewHeures(V), aide: ()=>viewAide(V)
+    indicateurs: ()=>viewIndic(V), parametres: ()=>viewSettings(V, a1), qr: ()=>viewQR(V, a1), signaler: ()=>viewSignaler(V, a1), heures: ()=>viewHeures(V), aide: ()=>viewAide(V)
   };
   (R[page] || R[''])();
 }
@@ -4330,7 +4336,7 @@ function demRow(d){
 }
 function viewDemandes(V){
   if(MISSING.has('dem')){ setTitle('Demandes'); V.innerHTML='<div class="empty">Le tableau T_Demandes n\'existe pas dans ce fichier.</div>'; return; }
-  setTitle('Demandes d\'intervention', `<a class="btn pri" href="#/demande/new">${svgI('plus')}Signaler une panne</a>`);
+  setTitle('Demandes d\'intervention', `<button class="btn" onclick="printQRSignaler()">${svgI('qr')}Affiche QR « Signaler une panne »</button><a class="btn pri" href="#/demande/new">${svgI('plus')}Signaler une panne</a>`);
   const l = DB.dem.filter(d=>DF.statut==='en cours' ? ['Nouvelle','Prise en charge'].includes(d.statut) : (!DF.statut || d.statut===DF.statut)).sort((a,b)=>String(b.date_demande).localeCompare(String(a.date_demande)));
   V.innerHTML = `<div class="filters"><select onchange="DF.statut=this.value;route()">${opts(['en cours',...L('statut_demande')], DF.statut, {blankLabel:'Toutes'})}</select><span class="muted">${l.length} demande(s)</span></div>
   <div class="card"><div class="card-b">${l.length?l.map(demRow).join(''):'<div class="empty">Aucune demande</div>'}</div></div>
@@ -4347,7 +4353,7 @@ function viewDemandeForm(V, mode){
     ${F('Description du problème', TA('description','', 'required placeholder="Ce qui se passe, depuis quand…"'), {w:'w4', req:true})}
     <div class="f w4" style="flex-direction:row;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="history.back()">Annuler</button><button class="btn pri">Envoyer la demande</button></div></div></form>`;
 }
-function saveDemande(ev){
+function saveDemande(ev, simple){
   ev.preventDefault(); const f = formData(ev.target); if(!f.description.trim()) return toast('Décris le problème');
   const m = f.machine ? parseMachine(f.machine) : null; if(f.machine && !m) return toast('Machine inconnue');
   dbAdd('dem', {id_demande:stamp('D'), date_demande:nowIso(), demandeur:f.demandeur, num_machine:m?m.num_machine:'', description:f.description.trim(), priorite:f.priorite, machine_arretee:f.machine_arretee, statut:'Nouvelle', num_fiche:'', traite_par:'', traite_le:'', commentaire:''});
@@ -4363,7 +4369,7 @@ function saveDemande(ev){
      <tr><td><b>Date</b></td><td>${frDT(d.date_demande)}</td></tr>
      <tr><td valign="top"><b>Problème</b></td><td style="white-space:pre-wrap">${esc(f.description.trim())}</td></tr></table>
      <p><a href="${appUrl()}#/demandes">Ouvrir les demandes dans l'appli</a></p>`);
-  toast('Demande envoyée à la maintenance'); go('#/demandes');
+  toast('Demande envoyée à la maintenance'); go(simple ? '#/signaler/ok' : '#/demandes');
 }
 function openDemande(id){
   const d = DB.dem.find(x=>x.id_demande===id); if(!d) return;
@@ -4551,12 +4557,32 @@ function viewQR(V, n){
   setTitle(`${m.num_machine} · ${m.nom_machine}`);
   V.innerHTML = `<div class="card"><div class="card-b" style="text-align:center"><div style="font-size:26px;font-weight:700">${esc(m.num_machine)}</div><div style="font-size:18px">${esc(m.nom_machine)}</div><div class="muted">${esc(m.batiment)}</div><div style="margin-top:8px">${badge(s)}</div></div></div>
   <div class="mnav" style="margin-top:14px">
-    <a href="#/demande/new/machine=${encodeURIComponent(n)}">${svgI('inbox')}Signaler une panne (production)</a>
+    <a href="#/signaler/machine=${encodeURIComponent(n)}">${svgI('inbox')}Signaler une panne (production, autres services)</a>
     <a href="#/fiche/new/machine=${encodeURIComponent(n)}">${svgI('wrench')}Nouvelle fiche d'intervention (maintenance)</a>
     ${s.open.map(i=>`<a href="javascript:openFiche('${esc(i.id)}')">${svgI('wrench')}Panne en cours : fiche ${esc(ficheLabel(i))} — ${esc(i.description||i.nature||'')}</a>`).join('')}
     ${plans.map(({p})=>`<a href="#/preventif/real/${encodeURIComponent(p.id_plan)}">${svgI('cal')}Préventif à faire : ${esc(p.equipement)}</a>`).join('')}
     <a href="#/machine/${encodeURIComponent(n)}">${svgI('mach')}Fiche de vie de la machine</a>
   </div>`;
+}
+
+/* ---------- écran simple « Signaler une panne » pour les autres services ---------- */
+function viewSignaler(V, etat){
+  setTitle('Signaler une panne à la maintenance');
+  if(etat==='ok'){ V.innerHTML = `<div class="card"><div class="card-b bigok"><div class="ic">✅</div><h2>Demande envoyée</h2><p class="muted">La maintenance est prévenue par mail et la retrouve dans l'appli.</p><a class="btn pri" href="#/signaler">Signaler une autre panne</a></div></div>`; return; }
+  const q = qs(RAWSEG[1]||'');
+  V.innerHTML = `${machineDatalist()}<form class="card keep" id="frm" onsubmit="saveDemande(event, true)"><div class="card-b form" style="padding-top:18px">
+    <p class="muted" style="grid-column:span 12;margin:0">Décris le problème : la maintenance reçoit un mail et crée la fiche d'intervention.</p>
+    ${F('Votre nom', I('demandeur', USER, 'text','required'), {w:'w4', req:true})}
+    ${F('Machine', `<input type="text" name="machine" list="dl-mach" autocomplete="off" placeholder="Tape le n° ou le nom, ex. 1.13 ou cloueuse" value="${esc(q.machine?machLabel(q.machine):'')}">`, {w:'w4'})}
+    ${F('La machine est-elle arrêtée ?', S('machine_arretee', ['Non','Oui'], 'Non', {blank:false}), {w:'w2'})}
+    ${F('Urgence', S('priorite', L('priorite'), 'Normale', {blank:false}), {w:'w2'})}
+    ${F('Qu\'est-ce qui se passe ?', TA('description','', 'required placeholder="Bruit, fuite, pièce cassée, depuis quand…" style="min-height:120px"'), {w:'w4', req:true})}
+    <div class="f w4"><button class="btn pri" style="padding:14px;font-size:16px;justify-content:center">Envoyer à la maintenance</button></div></div></form>`;
+}
+
+function printQRSignaler(){
+  $('#print').innerHTML = `<div style="text-align:center;font-family:Arial;padding-top:20mm"><h1 style="font-size:30pt">Une panne ? Un problème machine ?</h1><p style="font-size:16pt">Scannez ce code avec votre téléphone pour prévenir la maintenance</p><div style="width:110mm;margin:10mm auto">${qrSvg(appUrl()+'#/signaler', 8)}</div><p style="font-size:12pt;color:#555">Suivi maintenance — Beyria Emballages</p></div>`;
+  document.body.classList.add('pf'); window.print(); setTimeout(()=>document.body.classList.remove('pf'), 500);
 }
 
 /* =================== Indicateurs (ISO / revue de direction) =================== */
@@ -4802,24 +4828,29 @@ function genFerm(y){
 }
 
 /* =================== Mode d'emploi =================== */
-const AIDE = [
+const aideSections = () => [
  ['Démarrer', `<p>Ouvre l'appli à l'adresse <b>https://estelle-beyria.github.io/suivi-maintenance/appli.html</b>, connecte-toi avec le compte Microsoft, choisis le fichier <b>BD3</b>, puis ton nom dans « Qui êtes-vous ? ». Ton nom est gardé sur l'appareil et sert à tracer qui a saisi quoi.</p>
   <p>Sur téléphone : menu ⋮ de Chrome › <b>Ajouter à l'écran d'accueil</b> (ou « Installer l'appli ») pour avoir l'icône.</p>`],
- ['Déclarer une panne ou une intervention', `<ol><li><b>Nouvelle fiche</b> (ou scanner le QR code de la machine).</li><li>Machine, type, nature, intervenant(s).</li><li><b>Début</b> : mets l'heure <b>réelle</b> du début de l'arrêt, même si tu saisis plus tard.</li><li><b>État de la machine</b> à la fin de ton passage :<ul><li><b>Remise en service</b> : la fiche est close, l'arrêt va du début à la fin ;</li><li><b>À l'arrêt / HS / Panne</b> : la fiche reste <b>ouverte</b>, la machine est comptée indisponible jusqu'à la clôture ;</li><li><b>Mode dégradé</b> : la fiche reste ouverte, sans indisponibilité.</li></ul></li><li>Description, pièces utilisées, puis <b>Enregistrer</b>.</li></ol>
+ ['Déclarer une panne ou une intervention', `<ol><li><b>Nouvelle fiche</b> (ou scanner le QR code de la machine).</li><li>Machine, type, nature, intervenant(s).</li><li><b>Début</b> : mets l'heure <b>réelle</b> du début de l'arrêt, même si tu saisis plus tard.</li><li><b>État de la machine</b> à la fin de ton passage :<ul><li><b>Remise en service</b> : la fiche est close, l'arrêt va du début à la fin ;</li><li><b>À l'arrêt / HS / Panne</b> : la fiche reste <b>ouverte</b>, la machine est comptée indisponible jusqu'à la clôture ;</li><li><b>Mode dégradé</b> : la fiche reste ouverte, sans indisponibilité.</li></ul></li><li>Description, pièces utilisées (du stock ou hors stock, autant que nécessaire), photos, puis <b>Enregistrer</b>.</li></ol>
   <p>Une machine peut avoir <b>plusieurs pannes ouvertes</b> : chacune se clôture séparément. Tant qu'il en reste une « à l'arrêt », la machine reste en panne.</p>`],
- ['Clôturer une panne', `<p>Accueil ou Maintenance courante › <b>Fiches ouvertes</b> › <b>Clôturer</b>. Indique la date et l'heure où la machine est <b>repartie</b>, complète la description, le temps passé et les pièces. Il n'y a plus de deuxième ligne de remise en service à créer.</p>`],
+ ['Clôturer une panne', `<p>Accueil ou Maintenance courante › <b>Fiches ouvertes</b> › <b>Clôturer</b>. Indique la date et l'heure où la machine est <b>repartie</b>, mets à jour la description (elle reste modifiable), le temps passé et les pièces. Il n'y a plus de deuxième ligne de remise en service à créer.</p>`],
  ['Long dépannage : le journal', `<p>Dans une fiche ouverte : <b>+ Ajouter une journée</b> (date, intervenant, temps, travaux du jour). La panne reste ouverte ; le temps passé de la fiche devient la somme des journées. Facultatif.</p>`],
- ['Pièces', `<ul><li><b>Pièce du stock</b> : choisie dans la liste, elle fait baisser le stock.</li><li><b>Pièce hors stock</b> : désignation, référence, fournisseur, n° de commande — tracée sur la fiche sans toucher au stock. Mets toujours la <b>référence</b> : c'est elle qui regroupe les pièces communes à plusieurs machines.</li><li>Stock pièces › <b>Pièces utilisées</b> : quelles pièces, sur quelles machines.</li><li>Stock pièces › <b>Inventaire</b> : saisir les quantités comptées, valider ; le stock est remis à jour.</li></ul>`],
+ ['Pièces', `<ul><li><b>Pièce du stock</b> : choisie dans la liste, elle fait baisser le stock.</li><li><b>Pièce hors stock</b> : désignation, référence, fournisseur, n° de commande — tracée sur la fiche sans toucher au stock. Mets toujours la <b>référence</b> : c'est elle qui regroupe les pièces communes à plusieurs machines.</li><li>Stock pièces › <b>Pièces utilisées</b> : quelles pièces, sur quelles machines ; les pièces communes à plusieurs machines sont repérées.</li><li>Stock pièces › <b>Inventaire</b> : saisir les quantités comptées, valider ; le stock est remis à jour.</li></ul>`],
  ['Maintenance préventive', `<p>La liste montre ce qui est <b>à faire</b> (dans la fenêtre de tolérance) et <b>en retard</b>. Bouton <b>Enregistrer</b> : date réelle, technicien ou prestataire, cases à cocher, pièces. La prochaine échéance repart de la date de réalisation (échéances glissantes). Si tu trouves un problème, coche « créer une fiche » : une fiche de maintenance courante liée s'ouvre.</p>`],
- ['Demandes de la production', `<ol><li>La production scanne le QR code de la machine (ou Accueil › <b>Signaler une panne</b>) et décrit le problème.</li><li>La demande apparaît dans <b>Demandes</b> et sur l'accueil.</li><li>La maintenance clique sur <b>Prendre en charge</b>, puis <b>Créer la fiche</b> : la fiche s'ouvre déjà remplie (machine, description, heure de la demande). On choisit le type (panne, amélioration…) et on enregistre : la demande passe « Transformée en fiche ».</li><li>Sans suite : <b>Refuser / sans suite</b> avec un motif.</li></ol>`],
- ['QR codes des machines', `<p>Parc machines › <b>Étiquettes QR</b> imprime une étiquette par machine (ou le bouton <b>QR code</b> sur la fiche de vie). En scannant avec l'appareil photo du téléphone, on arrive sur la machine : signaler une panne, nouvelle fiche, panne en cours, préventif à faire, fiche de vie.</p>`],
- ['Fiche de vie et indicateurs', `<p>Parc machines › une machine : sa <b>fiche de vie</b> (toutes les pannes, arrêts, pièces, préventif), imprimable et exportable. <b>Indicateurs</b> : taux d'indisponibilité, machines au-dessus du seuil, préventif dans les délais, MTTR, MTBF, export Excel pour la revue de direction.</p>`],
+ ['Demandes des autres services (production, bureaux…)', `<ol><li>La personne qui constate le problème ouvre l'écran <b>Signaler une panne</b> : en scannant le QR code de la machine, l'affiche QR « Signaler une panne », ou le lien <b>appli.html#/signaler</b>. C'est un écran simple, sans menu : nom, machine, machine arrêtée ou non, urgence, description, puis <b>Envoyer à la maintenance</b>.</li><li>Un <b>mail</b> part automatiquement vers <b>${esc(String(P('mail_alerte_demandes','maintenance@beyria-emballages.com')))}</b> (adresse réglable dans Paramètres › Réglages) et la demande apparaît dans le menu <b>Demandes</b> et sur l'accueil.</li><li>La maintenance ouvre la demande : <b>Prendre en charge</b>, puis <b>Créer la fiche</b> — la fiche d'intervention s'ouvre déjà remplie (machine, description, heure, « à l'arrêt » si la machine est arrêtée). On choisit le type et on enregistre : la demande passe « Transformée en fiche ».</li><li>Sans suite : <b>Refuser / sans suite</b> avec un motif.</li></ol>
+  <p>L'appareil qui signale doit être connecté à l'appli. Idéalement : une tablette ou un téléphone par atelier, connecté une fois pour toutes, avec l'écran « Signaler une panne » ajouté à l'écran d'accueil.</p>`],
+ ['QR codes', `<ul><li>Parc machines › <b>Étiquettes QR</b> : une étiquette par machine (ou le bouton <b>QR code</b> sur la fiche de vie). En scannant avec l'appareil photo du téléphone : signaler une panne, nouvelle fiche, panne en cours, préventif à faire, fiche de vie.</li><li>Demandes › <b>Affiche QR « Signaler une panne »</b> : une affiche A4 à coller dans les ateliers et les bureaux.</li></ul>`],
+ ['Fiche de vie d\'une machine', `<p>Parc machines › clic sur une machine (ou bouton « Fiche de vie machine » dans une fiche) : toutes ses pannes et interventions avec date de début, levée, durée d'arrêt, description, pièces, intervenants ; le préventif réalisé ; les pièces utilisées (et sur quelles autres machines elles servent). Filtres « depuis le début » / par année et « pannes seulement ». Boutons <b>Imprimer / PDF</b> et <b>Excel</b>.</p>`],
+ ['Heures maintenance', `<p>Menu <b>Heures maintenance</b> : heures par personne et par mois, par type (curatif, préventif, amélioratif) et par machine, avec export Excel. Quand plusieurs intervenants sont sur une fiche, chacun compte le temps passé ; si l'un est resté moins longtemps, indique son temps dans « Temps de chacun ». <b>« Binome »</b> compte pour ${esc(binomeMembers().join(' et '))}. Si la fiche a un journal, ce sont les journées du journal qui comptent. C'est du déclaratif, pas un pointage.</p>`],
+ ['Indicateurs', `<p>Taux d'indisponibilité par machine et par mois, machines au-dessus du seuil, préventif réalisé dans les délais, MTTR, MTBF, interventions par nature ; export Excel et impression pour la revue de direction. L'indisponibilité se compte sur les heures de travail (lundi-jeudi, plages horaires), hors jours de fermeture.</p>`],
+ ['Calendrier des fermetures', `<p>Paramètres › <b>Calendrier</b>. Les fermetures habituelles (3 semaines d'août, du 24 décembre au 1er lundi de janvier, jours fériés) sont prévues jusqu'en 2035 ; le bouton « Ajouter les fermetures habituelles » complète une année. Les <b>ponts</b> s'ajoutent à la main. La maintenance peut saisir des interventions pendant les fermetures : ces jours-là, seules les machines sont considérées à l'arrêt (pas d'indisponibilité comptée).</p>`],
+ ['Photos et documents', `<p>Dans une fiche, une machine ou une demande : <b>📷 Prendre une photo</b> ouvre directement l'appareil photo ; <b>📎 Importer un fichier</b> pour un PDF, un manuel, un rapport. Les fichiers sont rangés dans OneDrive (dossier Maintenance_Documents, par machine). Il faut du réseau.</p>`],
  ['Sans réseau', `<p>On peut continuer à saisir : les fiches portent le badge <span class="badge b-warn">⏳ à envoyer</span> et partent toutes seules au retour du réseau. Un badge <span class="badge b-crit">⚠ non enregistré</span> signale un envoi refusé : voir Paramètres › Envois. Les photos demandent du réseau.</p>`],
  ['Règles à respecter', `<ul><li>Ne pas modifier le fichier BD3 à la main dans Excel pendant que l'appli est utilisée.</li><li>Une personne qui part : Paramètres › Intervenants › <b>Désactiver</b> (son nom reste dans l'historique).</li><li>Une machine sortie ou au rebut : fiche de vie › <b>Sortir du parc</b> (elle n'est plus comptée à partir de cette date).</li><li>Ponts et fermetures exceptionnelles : Paramètres › Calendrier.</li></ul>`]
 ];
 function viewAide(V){
   setTitle('Mode d\'emploi', `<button class="btn" onclick="window.print()">Imprimer</button>`);
-  V.innerHTML = `<div class="print-only"><h2>Mode d'emploi — Suivi maintenance Beyria</h2></div>${AIDE.map(([t,h],k)=>`<details class="card aide" ${k<3?'open':''} style="margin-bottom:10px"><summary class="card-h" style="cursor:pointer"><h3>${t}</h3></summary><div class="card-b">${h}</div></details>`).join('')}`;
+  V.innerHTML = `<div class="print-only"><h2>Mode d'emploi — Suivi maintenance Beyria</h2></div>${aideSections().map(([t,h],k)=>`<details class="card aide" ${k<3?'open':''} style="margin-bottom:10px"><summary class="card-h" style="cursor:pointer"><h3>${t}</h3></summary><div class="card-b">${h}</div></details>`).join('')}`;
 }
 
 boot();
