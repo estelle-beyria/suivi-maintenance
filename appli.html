@@ -333,7 +333,7 @@ body.simple .scanbtn{display:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:11</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:27</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><button class="btn sm scanbtn" onclick="scanner()" title="Scanner le QR code ou le code-barres d'une machine">📷 Scanner</button><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -14920,7 +14920,7 @@ function setFichier(el){
     ${MISSING.size?`<dt>Tableaux absents</dt><dd>${[...MISSING].map(t=>TABLES[t].name).join(', ')} <span class="muted">(fonctions correspondantes masquées)</span></dd>`:''}
   </dl>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
-    ${MODE==='graph'?`<button class="btn pri" onclick="reloadData()">Relire le fichier</button><button class="btn" onclick="changeFile()">Choisir un autre fichier</button>`:`<button class="btn pri" onclick="exportWorkbook()">Télécharger le BD3 modifié</button><button class="btn" onclick="startLocal()">Ouvrir un autre fichier</button>`}
+    ${MODE==='graph'?`<button class="btn pri" onclick="reloadData()">Relire le fichier</button><button class="btn" onclick="changeFile()">Choisir un autre fichier</button><label class="btn">⬆ Déposer un fichier BD3 de mon PC dans OneDrive<input type="file" accept=".xlsx" style="display:none" onchange="deposerBD3(this)"></label>`:`<button class="btn pri" onclick="exportWorkbook()">Télécharger le BD3 modifié</button><button class="btn" onclick="startLocal()">Ouvrir un autre fichier</button>`}
     <button class="btn" onclick="exportWorkbook()">Exporter toutes les données (Excel)</button>
     <button class="btn dan" onclick="logout()">${MODE==='local'?'Fermer le fichier d\'essai':'Se déconnecter'}</button>
   </div>
@@ -15013,6 +15013,25 @@ function genFerm(y){
   if(!confirm(`Ajouter ${l.length} jour(s) de fermeture pour ${y}${jt.length?` et repasser les jours travaillés de ${y} en calcul automatique`:''} ?`)) return;
   l.forEach(f=>dbAdd('ferm', f)); jt.forEach(r=>dbDel('jt', r));
   toast(`${l.length} jour(s) ajouté(s)`); route();
+}
+
+async function deposerBD3(inp){
+  const f = inp.files[0]; inp.value=''; if(!f) return;
+  if(!/^BD3.*\.xlsx$/i.test(f.name)) return toast('Le nom du fichier doit commencer par BD3 et finir par .xlsx');
+  if(!navigator.onLine) return toast('Il faut du réseau');
+  try{
+    toast('Envoi de '+f.name+'…', true);
+    const meta = await graph(fileBase()+'?$select=parentReference');
+    const p = meta.parentReference; const base = p.driveId ? `/drives/${p.driveId}/items/${p.id}` : `/me/drive/items/${p.id}`;
+    let existe = false; try{ await graph(`${base}:/${encodeURIComponent(f.name)}`); existe = true; }catch(e){ if(e.status!==404) throw e; }
+    if(existe && !confirm(`Un fichier « ${f.name} » existe déjà dans ce dossier. Le remplacer ? (l'ancien reste dans l'historique des versions OneDrive)`)) return;
+    const item = await gfetch('PUT', `${base}:/${encodeURIComponent(f.name)}:/content`, f, {raw:true, type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    toast(`« ${f.name} » est dans ton OneDrive, dans le même dossier que ${PREFS.file.name}`, true);
+    if(confirm(`Utiliser maintenant « ${f.name} » dans l'appli ?`)){
+      if(QUEUE.length) return toast('Attends que les envois en attente soient partis, puis choisis le fichier dans « Choisir un autre fichier »', true);
+      PREFS.file = {id:item.id, driveId:item.parentReference?.driveId || p.driveId, name:item.name}; savePrefs(); try{ localStorage.removeItem(KEY.cache); }catch(e){} await reloadData();
+    }
+  }catch(e){ console.error(e); toast('Envoi impossible : '+e.message, true); }
 }
 
 /* =================== Mode d'emploi =================== */
