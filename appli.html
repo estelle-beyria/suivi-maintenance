@@ -319,7 +319,7 @@ a.btn{text-decoration:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 15:32</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 15:49</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -2740,7 +2740,7 @@ var qrcode = function() {
 const CONFIG = {
   clientId: 'fdaae764-0cda-4167-89e8-b950ea718973',
   authority: 'https://login.microsoftonline.com/beyria-emballages.com',
-  scopes: ['User.Read','Files.ReadWrite.All'],
+  scopes: ['User.Read','Files.ReadWrite.All','Mail.Send'],
   fichier: /^BD3.*\.xlsx$/i, recherche: 'BD3',
   dossierDocs: 'Maintenance_Documents'
 };
@@ -2995,8 +2995,9 @@ async function gfetch1(method, path, body, opts){
   }catch(e){ if(e instanceof Offline) throw e; throw new Offline('réseau indisponible'); }
   if(!r.ok){ let m=''; try{ m=(await r.json()).error?.message||''; }catch(_){}
     const err = new Error(`Microsoft a répondu ${r.status} ${m}`); err.status=r.status; throw err; }
-  if(r.status===204) return null;
-  return opts.buffer ? r.arrayBuffer() : r.json();
+  if(r.status===204 || r.status===202) return null;
+  if(opts.buffer) return r.arrayBuffer();
+  const txt = await r.text(); return txt ? JSON.parse(txt) : null;
 }
 const graph = (path, opts) => gfetch('GET', path, null, opts);
 const fileBase = () => PREFS.file.driveId ? `/drives/${PREFS.file.driveId}/items/${PREFS.file.id}` : `/me/drive/items/${PREFS.file.id}`;
@@ -3067,6 +3068,10 @@ function renumberFiche(oldN, newN, newNf){
   for(const t of ['inter','mvt','dem','jour']) for(const r of DB[t]) if(r.num_fiche===oldN){ r.num_fiche=newN; if(t==='inter') r.nf=newNf; }
 }
 async function sendOp(base, o){
+  if(o.t==='mail'){ // alerte par mail (envoyée depuis la boîte du compte connecté)
+    await gfetch('POST', '/me/sendMail', {message:{subject:o.row.subject, body:{contentType:'HTML', content:o.row.html}, toRecipients:o.row.to.split(/[;,]/).map(a=>a.trim()).filter(Boolean).map(a=>({emailAddress:{address:a}}))}, saveToSentItems:true});
+    return;
+  }
   const T = TABLES[o.t];
   const snap = await readTable(base, o.t);
   const hdr = (snap.values[0]||[]).map(x=>String(x).trim());
@@ -3182,6 +3187,12 @@ async function boot(){
   if(!navigator.onLine){ if(!loadCache()) showLogin('Hors connexion','Aucune donnée gardée sur cet appareil.'); return; }
   loadCache(); // affichage immédiat, puis relecture
   await reloadData();
+}
+
+function queueMail(to, subject, html){
+  if(!to) return;
+  if(MODE!=='graph'){ toast('Mode essai : le mail d\'alerte n\'est pas envoyé'); return; }
+  QUEUE.push({q:qid(), ts:Date.now(), t:'mail', op:'mail', k:subject, row:{to, subject, html}}); persistQueue(); syncSoon();
 }
 
 /* =================== Règles métier et calculs =================== */
@@ -3428,6 +3439,24 @@ function fermeturesStd(y){
   return [...out].map(([date,motif])=>({date,motif})).sort((a,b)=>a.date.localeCompare(b.date));
 }
 
+/* ---------- heures par salarié (déclaratif) ---------- */
+function binomeMembers(){ return String(P('binome','CARRARO Mayline;Didier Desbordes')||'').split(/[;,]/).map(s=>s.trim()).filter(Boolean); }
+function expandPerson(n){ const k = norm(n); if(k==='binome'){ const b = binomeMembers(); return b.length?b:['Binome']; } if(k==='extérieur'||k==='exterieur') return ['Extérieur (prestataire)']; if(k==='autres'||k==='autre') return ['Autres']; return [String(n).trim()]; }
+function heuresLignes(){
+  const c = idx(); if(c.hl) return c.hl;
+  const out = [];
+  for(const i of DB.inter){
+    const j = journal(i);
+    if(j.length){ for(const l of j){ const seen = new Set(); for(const p of expandPerson(l.intervenant||i.intervenant_1||'?')){ if(seen.has(p)) continue; seen.add(p); out.push({date:l.date, nom:p, min:+l.temps_passe_min||0, type:i.type, machine:i.num_machine, ref:i.num_fiche, fiche:i}); } } continue; }
+    const tot = +i.temps_passe_min||0, seen = new Set();
+    for(const k of [1,2,3]){ const n = i['intervenant_'+k]; if(!n) continue; const t = i['temps_int_'+k];
+      for(const p of expandPerson(n)){ if(seen.has(p)) continue; seen.add(p); out.push({date:i.debut, nom:p, min:(t!==''&&t!=null)?+t:tot, type:i.type, machine:i.num_machine, ref:i.num_fiche, fiche:i}); } }
+  }
+  for(const r of DB.real){ const pl = DB.plan.find(x=>String(x.id_plan)===String(r.id_plan)); const who = r.technicien || (r.prestataire?'Extérieur':'');
+    if(!who) continue; for(const p of expandPerson(who)) out.push({date:r.date_realisation, nom:p, min:+r.temps_passe_min||0, type:'Préventive', machine:pl?.num_machine||'', ref:pl?.equipement||'Préventif', real:r}); }
+  return c.hl = out;
+}
+
 /* =================== Interface : outils communs =================== */
 const MQ = matchMedia('(max-width:760px)'); const isMobile = () => MQ.matches;
 function openModal(html){ $('#modal').innerHTML = html; $('#modal').classList.add('open'); $('#ov').classList.add('open'); }
@@ -3512,10 +3541,10 @@ const ICONS = {
   box:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   kpi:'<path d="M9 17V9M13 17V5M17 17v-4M5 17v-2"/><path d="M3 21h18"/>',
   set:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>', qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/>', plus:'<path d="M12 5v14M5 12h14"/>'
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>', qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/>', plus:'<path d="M12 5v14M5 12h14"/>'
 };
 const svgI = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
-const ROUTES = [['#/','Accueil','home'],['#/courante','Maintenance courante','wrench'],['#/preventif','Maintenance préventive','cal'],['#/demandes','Demandes','inbox'],['#/machines','Parc machines','mach'],['#/stock','Stock pièces','box'],['#/indicateurs','Indicateurs','kpi'],['#/parametres','Paramètres','set'],['#/aide','Mode d\'emploi','help']];
+const ROUTES = [['#/','Accueil','home'],['#/courante','Maintenance courante','wrench'],['#/preventif','Maintenance préventive','cal'],['#/demandes','Demandes','inbox'],['#/machines','Parc machines','mach'],['#/stock','Stock pièces','box'],['#/indicateurs','Indicateurs','kpi'],['#/heures','Heures maintenance','clock'],['#/parametres','Paramètres','set'],['#/aide','Mode d\'emploi','help']];
 function counts(){ return {pannes: machinesEnPanne().length, prev: prevAll().filter(x=>['à faire','en retard'].includes(x.i.statut)).length, dem: DB.dem.filter(d=>d.statut==='Nouvelle').length, stock: stockBas().length}; }
 function onRoute(href){ const h = location.hash||'#/'; return href==='#/' ? (h==='#/'||h==='') : h.startsWith(href); }
 function renderNav(){
@@ -3563,7 +3592,7 @@ function route(){
     '': ()=>viewHome(V), courante: ()=>viewCourante(V), fiche: ()=>viewFicheForm(V, a1, a2),
     preventif: ()=>viewPrev(V, a1, a2, a3), demandes: ()=>viewDemandes(V), demande: ()=>viewDemandeForm(V, a1, a2),
     machines: ()=>viewMachines(V), machine: ()=>viewMachine(V, a1), stock: ()=>a1==='utilisees'?viewUsage(V):a1==='inventaire'?viewInventaire(V):viewStock(V), article: ()=>viewArticle(V, a1),
-    indicateurs: ()=>viewIndic(V), parametres: ()=>viewSettings(V, a1), qr: ()=>viewQR(V, a1), aide: ()=>viewAide(V)
+    indicateurs: ()=>viewIndic(V), parametres: ()=>viewSettings(V, a1), qr: ()=>viewQR(V, a1), heures: ()=>viewHeures(V), aide: ()=>viewAide(V)
   };
   (R[page] || R[''])();
 }
@@ -3771,6 +3800,7 @@ function viewFicheForm(V, mode, arg){
     ${F('Intervenant 1', S('intervenant_1', iv, r.intervenant_1), {req:true})}
     ${F('Intervenant 2', S('intervenant_2', iv, r.intervenant_2))}
     ${F('Intervenant 3', S('intervenant_3', iv, r.intervenant_3))}
+    ${F('Temps de chacun (minutes)', `<div class="inline">${[1,2,3].map(k=>I('ti'+k, r['temps_int_'+k]??'', 'number', `min="0" placeholder="int. ${k}" title="Intervenant ${k}"`)).join('')}</div>`, {hint:'Seulement si différent du temps passé (ex. l\'un est resté moins longtemps). Vide = temps passé.'})}
     ${F('Temps passé', `<div class="inline">${I('th', tm===''?'':Math.floor(tm/60), 'number',`min="0" placeholder="h" ${jn?'readonly':''}`)}${I('tm', tm===''?'':tm%60, 'number',`min="0" max="59" placeholder="min" ${jn?'readonly':''}`)}</div>`, {hint: jn?`Calculé à partir du journal (${jn} journée(s))`:''})}
     ${F('Début', I('debut', r.debut, 'datetime-local', 'required'), {req:true})}
     ${F('Fin', I('fin', r.fin||'', 'datetime-local'), {hint:'Vide si pas terminé'})}
@@ -3846,6 +3876,7 @@ function saveFiche(ev, id){
   const ouverte = PANNE.includes(f.etat_machine) && f.resultat!=='Clôturée' ? 'Ouverte' : 'Close';
   const data = {num_machine:m.num_machine, type:f.type, nature:f.nature, prestation:f.prestation, priorite:f.priorite, intervenant_1:f.intervenant_1, intervenant_2:f.intervenant_2, intervenant_3:f.intervenant_3,
     temps_passe_min:temps, debut:f.debut, fin:f.fin, resultat:f.resultat, etat_machine:f.etat_machine, description:f.description.trim(), cout_sous_traitance:num(f.cout_sous_traitance),
+    temps_int_1:num(f.ti1), temps_int_2:num(f.ti2), temps_int_3:num(f.ti3),
     ...('mat_designation' in f ? {mat_designation:f.mat_designation, mat_reference:f.mat_reference, mat_fournisseur:f.mat_fournisseur, mat_num_cde:f.mat_num_cde, mat_equivalent:f.mat_equivalent, mat_qte_utilisee:num(f.mat_qte_utilisee)} : {})};
   if(id){
     const i = DB.inter.find(x=>x.id===id); const oldNum = i.num_fiche; const wasOpen = isOpen(i);
@@ -4320,6 +4351,18 @@ function saveDemande(ev){
   ev.preventDefault(); const f = formData(ev.target); if(!f.description.trim()) return toast('Décris le problème');
   const m = f.machine ? parseMachine(f.machine) : null; if(f.machine && !m) return toast('Machine inconnue');
   dbAdd('dem', {id_demande:stamp('D'), date_demande:nowIso(), demandeur:f.demandeur, num_machine:m?m.num_machine:'', description:f.description.trim(), priorite:f.priorite, machine_arretee:f.machine_arretee, statut:'Nouvelle', num_fiche:'', traite_par:'', traite_le:'', commentaire:''});
+  const d = DB.dem[DB.dem.length-1], mm = m ? `${m.num_machine} ${m.nom_machine}` : 'sans machine';
+  queueMail(String(P('mail_alerte_demandes','maintenance@beyria-emballages.com')||'').trim(),
+    `Demande d'intervention — ${mm}${norm(f.machine_arretee)==='oui'?' — MACHINE ARRÊTÉE':''}${f.priorite==='Urgente'?' — URGENT':''}`,
+    `<p><b>Nouvelle demande d'intervention</b> saisie dans l'appli de suivi maintenance.</p>
+     <table cellpadding="4" style="border-collapse:collapse;font-family:Arial;font-size:14px">
+     <tr><td><b>Machine</b></td><td>${esc(mm)}${m?` (${esc(m.batiment)})`:''}</td></tr>
+     <tr><td><b>Machine arrêtée</b></td><td>${esc(f.machine_arretee)}</td></tr>
+     <tr><td><b>Priorité</b></td><td>${esc(f.priorite)}</td></tr>
+     <tr><td><b>Demandeur</b></td><td>${esc(f.demandeur)}</td></tr>
+     <tr><td><b>Date</b></td><td>${frDT(d.date_demande)}</td></tr>
+     <tr><td valign="top"><b>Problème</b></td><td style="white-space:pre-wrap">${esc(f.description.trim())}</td></tr></table>
+     <p><a href="${appUrl()}#/demandes">Ouvrir les demandes dans l'appli</a></p>`);
   toast('Demande envoyée à la maintenance'); go('#/demandes');
 }
 function openDemande(id){
@@ -4614,6 +4657,36 @@ function exportIndic(){
   XLSX.writeFile(wb, `Indicateurs_maintenance_${y}.xlsx`); toast('Export téléchargé');
 }
 
+/* =================== Heures maintenance par salarié =================== */
+let HP = '';
+function viewHeures(V){
+  setTitle('Heures maintenance', yearSelect()+`<button class="btn" onclick="exportHeures()">Export Excel</button>`);
+  const y = String(YEAR), l = heuresLignes().filter(h=>String(h.date).startsWith(y));
+  const pers = [...new Set(l.map(h=>h.nom))].sort((a,b)=>(/^(Autres|Extérieur)/.test(a)-/^(Autres|Extérieur)/.test(b))||a.localeCompare(b));
+  const H = (f) => l.filter(f).reduce((a,h)=>a+h.min,0)/60;
+  const types = ['Curative','Préventive','Améliorative'];
+  const sel = l.filter(h=>!HP || h.nom===HP);
+  const byM = {}; sel.forEach(h=>{ if(h.machine) byM[h.machine]=(byM[h.machine]||0)+h.min/60; });
+  V.innerHTML = `
+  <div class="card"><div class="card-h"><h3>Heures par personne et par mois ${y}</h3></div><div class="card-b tbl-wrap">
+    ${pers.length?`<table class="tbl"><thead><tr><th>Personne</th>${MOIS.map(m=>`<th class="num">${m}</th>`).join('')}<th class="num">Total</th>${types.map(t=>`<th class="num">${t==='Curative'?'Curatif':t==='Préventive'?'Préventif':'Amélioratif'}</th>`).join('')}</tr></thead><tbody>
+    ${pers.map(p=>`<tr class="click" onclick="HP=HP===${esc(JSON.stringify(p))}?'':${esc(JSON.stringify(p))};route()" ${HP===p?'style="background:var(--accent-soft)"':''}><td><b>${esc(p)}</b></td>${MOIS.map((_,k)=>{ const v = H(h=>h.nom===p && +String(h.date).slice(5,7)===k+1); return `<td class="num">${v?fmtH(v):''}</td>`; }).join('')}<td class="num"><b>${fmtH(H(h=>h.nom===p))}</b></td>${types.map(t=>`<td class="num">${fmtH(H(h=>h.nom===p && h.type===t))}</td>`).join('')}</tr>`).join('')}
+    </tbody></table>`:'<div class="empty">Aucune heure saisie sur cette année.</div>'}
+  </div></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="card-h"><h3>Heures par machine${HP?` — ${esc(HP)}`:''}</h3><span class="sub">${HP?'clique à nouveau sur la ligne pour tout voir':'clique sur une personne pour filtrer'}</span></div><div class="card-b">${hbars(Object.entries(byM).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([n,v])=>({label:machLabel(n), value:v, click:`go('#/machine/${encodeURIComponent(n)}')`})), v=>fmtH(v)+' h')}</div></div>
+    <div class="card"><div class="card-h"><h3>Répartition par type${HP?` — ${esc(HP)}`:''}</h3></div><div class="card-b">${hbars(types.map(t=>({label:t, value:sel.filter(h=>h.type===t).reduce((a,h)=>a+h.min,0)/60, color:TYPE_COL[t]})).filter(x=>x.value>0), v=>fmtH(v)+' h')}</div></div>
+  </div>
+  <p class="note">Heures déclarées dans les fiches et les préventifs (ce n'est pas un pointage). Quand plusieurs intervenants sont sur une fiche, chacun compte le temps passé, sauf si un temps différent est saisi pour lui. « Binome » compte pour ${esc(binomeMembers().join(' et '))} (réglable dans Paramètres › Réglages). Si une fiche a un journal de travail, ce sont les journées du journal qui comptent.</p>`;
+}
+function exportHeures(){
+  const y = String(YEAR), l = heuresLignes().filter(h=>String(h.date).startsWith(y)), wb = XLSX.utils.book_new();
+  const pers = [...new Set(l.map(h=>h.nom))].sort();
+  XLSX.utils.book_append_sheet(wb, sheetOf(pers.map(p=>{ const o = {Personne:p}; MOIS.forEach((m,k)=>o[m]=Math.round(l.filter(h=>h.nom===p && +String(h.date).slice(5,7)===k+1).reduce((a,h)=>a+h.min,0)/60*100)/100); o.Total = Math.round(l.filter(h=>h.nom===p).reduce((a,h)=>a+h.min,0)/60*100)/100; ['Curative','Préventive','Améliorative'].forEach(t=>o[t]=Math.round(l.filter(h=>h.nom===p&&h.type===t).reduce((a,h)=>a+h.min,0)/60*100)/100); return o; })), 'Heures '+y);
+  XLSX.utils.book_append_sheet(wb, sheetOf(l.map(h=>({Date:frDate(h.date), Personne:h.nom, Heures:Math.round(h.min/60*100)/100, Type:h.type, Machine:h.machine, 'Nom machine':h.machine?machineOf(h.machine).nom_machine:'', 'Fiche / préventif':h.ref}))), 'Détail');
+  XLSX.writeFile(wb, `heures_maintenance_${y}.xlsx`);
+}
+
 /* =================== Paramètres =================== */
 const STABS = [['fichier','Fichier et connexion'],['intervenants','Intervenants'],['natures','Natures'],['listes','Listes'],['batiments','Bâtiments'],['calendrier','Calendrier'],['reglages','Réglages'],['verifier','À vérifier'],['envois','Envois']];
 function viewSettings(V, tab){
@@ -4701,7 +4774,7 @@ function addFerm(){ const a = $('#f_a').value, b = $('#f_b').value||a, m = $('#f
 function delFerm(d){ const f = DB.ferm.find(x=>x.date===d); if(f){ dbDel('ferm', f); route(); } }
 function setJT(y,m,v){ const r = DB.jt.find(x=>+x.annee===y && +x.mois===m);
   if(v===''){ if(r) dbDel('jt', r); } else if(r){ r.jours_travailles = +v; dbUpd('jt', r); } else dbAdd('jt', {annee:y, mois:m, jours_travailles:+v}); route(); }
-const PAR_LABELS = {seuil_indispo_machine:'Seuil d\'alerte du taux d\'indisponibilité (ex. 0,10 = 10 %)', machines_au_dessus_seuil_tolerees:'Nombre de machines au-dessus du seuil tolérées sur l\'année', objectif_preventif:'Objectif de réalisation du préventif (ex. 0,80 = 80 %)', regle_presque:'Règle « presque »', jours_ouvres:'Jours travaillés', plages_horaires:'Plages horaires (hh:mm-hh:mm;…)', minutes_par_jour:'Minutes travaillées par jour', mois_sans_preventif:'Mois sans préventif compté (ex. 8 = août)', debut_suivi_preventif:'Début du suivi du préventif', taux_horaire_main_oeuvre:'Taux horaire main-d\'œuvre (€/h, facultatif)', dossier_documents:'Dossier des photos et documents'};
+const PAR_LABELS = {seuil_indispo_machine:'Seuil d\'alerte du taux d\'indisponibilité (ex. 0,10 = 10 %)', machines_au_dessus_seuil_tolerees:'Nombre de machines au-dessus du seuil tolérées sur l\'année', objectif_preventif:'Objectif de réalisation du préventif (ex. 0,80 = 80 %)', regle_presque:'Règle « presque »', jours_ouvres:'Jours travaillés', plages_horaires:'Plages horaires (hh:mm-hh:mm;…)', minutes_par_jour:'Minutes travaillées par jour', mois_sans_preventif:'Mois sans préventif compté (ex. 8 = août)', debut_suivi_preventif:'Début du suivi du préventif', taux_horaire_main_oeuvre:'Taux horaire main-d\'œuvre (€/h, facultatif)', dossier_documents:'Dossier des photos et documents', mail_alerte_demandes:'Adresse qui reçoit les demandes d\'intervention par mail', binome:'Personnes comptées pour « Binome » (séparées par ;)'};
 function setReglages(el){
   el.innerHTML = `<div class="card"><div class="card-b"><table class="tbl"><thead><tr><th>Paramètre</th><th>Valeur</th><th>Commentaire</th></tr></thead><tbody>
   ${DB.par.map(r=>`<tr><td><b>${esc(PAR_LABELS[r.parametre]||r.parametre)}</b><br><span class="muted">${esc(r.parametre)}</span></td><td><input type="${/^debut|^date/.test(r.parametre)?'date':'text'}" value="${esc(r.valeur)}" onchange="setPar(${esc(JSON.stringify(r.parametre))}, this.value)" style="width:100%"></td><td class="muted">${esc(r.commentaire||'')} ${pendBadge(r)}</td></tr>`).join('')}</tbody></table>
@@ -4714,7 +4787,7 @@ function setVerif(el){
 }
 function doneVerif(k){ const r = DB.verif.find(x=>x._k===k); if(r){ dbDel('verif', r); route(); } }
 function setEnvois(el){
-  const lab = o => `${TABLES[o.t]?.label||o.t} · ${{add:'ajout',upd:'modification',del:'suppression'}[o.op]} · ${esc(o.row?.num_fiche||o.row?.nom||o.row?.equipement||o.row?.designation||o.k)}`;
+  const lab = o => o.t==='mail' ? `Mail d'alerte · ${esc(o.row.subject)}` : `${TABLES[o.t]?.label||o.t} · ${{add:'ajout',upd:'modification',del:'suppression'}[o.op]} · ${esc(o.row?.num_fiche||o.row?.nom||o.row?.equipement||o.row?.designation||o.k)}`;
   el.innerHTML = `<div class="card"><div class="card-h"><h3>En attente d'envoi</h3><span class="sub">${QUEUE.length}</span><span class="sp"></span>${QUEUE.length&&MODE==='graph'?'<button class="btn sm pri" onclick="syncNow()">Envoyer maintenant</button>':''}</div><div class="card-b">${QUEUE.map(o=>`<div class="alert-row"><span class="badge b-warn">⏳</span><div class="t"><b>${lab(o)}</b><span>${new Date(o.ts).toLocaleString('fr-FR')}</span></div></div>`).join('')||'<div class="empty">Tout est envoyé</div>'}</div></div>
   <div class="card" style="margin-top:16px"><div class="card-h"><h3>Envois refusés</h3><span class="sub">${QERR.length}</span></div><div class="card-b">${QERR.map((o,k)=>`<div class="alert-row"><span class="badge b-crit">!</span><div class="t"><b>${lab(o)}</b><span>${esc(o.error)}</span></div><button class="btn sm" onclick="retryErr(${k})">Réessayer</button><button class="btn sm dan" onclick="dropErr(${k})">Abandonner</button></div>`).join('')||'<div class="empty">Aucun</div>'}</div></div>`;
 }
