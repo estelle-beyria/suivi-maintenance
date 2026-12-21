@@ -314,7 +314,7 @@ a.btn{text-decoration:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 14:32</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 14:58</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -870,8 +870,12 @@ async function boot(){
 }
 
 /* =================== Règles métier et calculs =================== */
-const ARRET = ["A l'arrêt en attente", 'HS / Rebut'];
-const PANNE = [...ARRET, 'Mode dégradé'];
+// États de la machine : tout état ajouté dans les listes (ex. « Panne ») compte comme un ARRÊT,
+// sauf ces trois-là qui ne rendent pas la machine indisponible.
+const NON_ARRET = ['Remise en service', 'Non utilisée', 'Mode dégradé'];
+const isArret = e => !!e && !NON_ARRET.includes(e);
+const ARRET = {includes: isArret};
+const PANNE = {includes: e => isArret(e) || e==='Mode dégradé'};
 const TYPE_COL = {'Curative':'var(--s1)','Préventive':'var(--s3)','Améliorative':'var(--s2)'};
 const DEF_LISTS = {
   type:['Curative','Préventive','Améliorative'], resultat:['Clôturée','En cours','Attente pièces'],
@@ -983,10 +987,11 @@ function machinesSuiviesMois(y,m){ // machines comptées dans les indicateurs ce
   return DB.mach.filter(x=>machineSuivie(x) && !(D(x.date_sortie) && D(x.date_sortie)<debut) && !(D(x.date_entree) && D(x.date_entree)>fin));
 }
 const RANK = {'HS / Rebut':3, "A l'arrêt en attente":2, 'Mode dégradé':1};
+const rankOf = e => RANK[e] ?? (isArret(e) ? 2 : 0);
 function machState(n){
   const m = idx().mach.get(String(n));
   if(m && m.etat && m.etat!=='En service') return {label:m.etat, cls:'b-mute', icon:'○', open:[]};
-  const open = (calc().openBy[n]||[]).slice().sort((a,b)=>(RANK[b.etat_machine]||0)-(RANK[a.etat_machine]||0));
+  const open = (calc().openBy[n]||[]).slice().sort((a,b)=>rankOf(b.etat_machine)-rankOf(a.etat_machine));
   if(!open.length) return {label:'En service', cls:'b-ok', icon:'●', open};
   const w = open[0], s = open.length>1 ? ` · ${open.length} pannes` : '';
   if(w.etat_machine==='Mode dégradé') return {label:'Mode dégradé'+s, cls:'b-warn', icon:'▲', open};
@@ -1375,7 +1380,7 @@ function closeFiche(id){
     ${F('à', I('h', `${pad(n.getHours())}:${pad(n.getMinutes())}`, 'time', 'required'), {w:'w2', req:true})}
     ${F('Clôturée par', S('par', intervenants('Courante'), intervenants('Courante').includes(USER)?USER:'', {blankLabel:'—'}), {w:'w2'})}
     ${F('Temps passé total', `<div class="inline">${I('th', i.temps_passe_min!==''?Math.floor(i.temps_passe_min/60):'', 'number','min="0" placeholder="h"')}${I('tm', i.temps_passe_min!==''?i.temps_passe_min%60:'', 'number','min="0" max="59" placeholder="min"')}</div>`, {w:'w2'})}
-    ${F('Ce qui a été fait (ajouté à la description)', TA('desc','', 'style="min-height:70px"'), {w:'w4'})}
+    ${F('Description (modifiable : complète avec ce qui a été fait)', TA('description', i.description||'', 'style="min-height:110px"'), {w:'w4'})}
     ${piecesUI()}
     <p class="muted" style="grid-column:span 12;margin:0;font-size:13px">Pour changer autre chose (intervenants, nature…), utilise « Modifier » dans la fiche.</p>
     <div class="f w4" style="flex-direction:row;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Annuler</button><button class="btn pri">Clôturer</button></div>
@@ -1389,7 +1394,7 @@ function doClose(ev, id){
   i.statut_fiche = 'Close'; i.cloture_le = clo; i.cloture_par = f.par||USER; i.resultat = 'Clôturée';
   if(!i.fin) i.fin = clo;
   if(f.th!==''||f.tm!=='') i.temps_passe_min = (+f.th||0)*60 + (+f.tm||0);
-  if(f.desc.trim()) i.description = (i.description?i.description+'\n':'') + f.desc.trim();
+  if(f.description.trim()!==(i.description||'').trim()){ i.description = f.description.trim(); addHist(i, 'description mise à jour'); }
   i.modifie_par = USER; i.modifie_le = nowIso(); addHist(i, `panne levée le ${frDT(clo)}`);
   dbUpd('inter', i); syncPieces(i, i.num_fiche); closeModal(); toast('Fiche clôturée'); route();
 }
@@ -1556,7 +1561,8 @@ function docsBlock(objet, ref, num_machine){
   return `<div class="docs"><div class="bat-h">Photos et documents (${l.length})</div>
     ${l.map(d=>`<div class="alert-row"><span class="badge b-info">${esc(d.type||'Doc')}</span><div class="t"><b><a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(d.nom||d.lien)}</a></b><span>${esc(d.ajoute_par||'')} · ${frDate(d.date_ajout)} ${esc(d.commentaire||'')}</span></div><button class="btn sm dan" onclick="delDoc('${esc(d.id_document)}','${esc(objet)}','${esc(ref)}')">✕</button></div>`).join('') || '<div class="muted" style="font-size:13px">Aucun document.</div>'}
     <div class="inline" style="margin-top:8px;flex-wrap:wrap">
-      <label class="btn" style="flex:none">📷 Photo / fichier<input type="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" style="display:none" onchange="addDoc(this,'${esc(objet)}','${esc(ref)}','${esc(num_machine||ref)}')"></label>
+      <label class="btn pri" style="flex:none">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="addDoc(this,'${esc(objet)}','${esc(ref)}','${esc(num_machine||ref)}')"></label>
+      <label class="btn" style="flex:none">📎 Importer un fichier<input type="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" style="display:none" onchange="addDoc(this,'${esc(objet)}','${esc(ref)}','${esc(num_machine||ref)}')"></label>
       <button class="btn" style="flex:none" onclick="addLink('${esc(objet)}','${esc(ref)}')">🔗 Ajouter un lien</button></div></div>`;
 }
 async function addDoc(inp, objet, ref, folder){
@@ -2145,8 +2151,8 @@ const LIST_LABELS = {type:'Types d\'intervention', resultat:'Résultats', etat_m
 const LIST_LOCKED = ['etat_machine','statut_demande','type_mouvement','etat_parc','type'];
 function setListes(el){
   const names = [...new Set([...Object.keys(LIST_LABELS), ...DB.lst.map(r=>r.liste)])];
-  el.innerHTML = `<p class="note" style="margin-top:0">Les listes marquées 🔒 servent aux calculs (indisponibilité, statuts) : on ne peut pas en retirer de valeur, seulement en ajouter.</p><div class="grid g2">${names.map(n=>`<div class="card"><div class="card-h"><h3>${esc(LIST_LABELS[n]||n)} ${LIST_LOCKED.includes(n)?'🔒':''}</h3></div><div class="card-b">
-    ${DB.lst.filter(r=>r.liste===n).sort((a,b)=>(+a.ordre||99)-(+b.ordre||99)).map(r=>`<span class="chip" style="padding:4px 8px;margin:3px">${pendBadge(r)}${esc(r.valeur)} ${LIST_LOCKED.includes(n)?'':`<a href="javascript:delListVal(${esc(JSON.stringify(n))},${esc(JSON.stringify(String(r.valeur)))})" style="color:var(--crit);text-decoration:none;margin-left:4px">✕</a>`}</span>`).join('') || `<span class="muted">Valeurs par défaut : ${esc((DEF_LISTS[n]||[]).join(', '))}</span>`}
+  el.innerHTML = `<p class="note" style="margin-top:0">Les listes marquées 🔒 servent aux calculs (indisponibilité, statuts) : on ne peut pas en retirer les valeurs d'origine, seulement celles que tu as ajoutées.</p><div class="grid g2">${names.map(n=>`<div class="card"><div class="card-h"><h3>${esc(LIST_LABELS[n]||n)} ${LIST_LOCKED.includes(n)?'🔒':''}</h3></div><div class="card-b">${n==='etat_machine'?'<p class="note" style="margin-top:0">Toute valeur ajoutée ici compte comme un <b>arrêt</b> (machine indisponible, fiche ouverte jusqu\'à la clôture), sauf « Remise en service », « Non utilisée » et « Mode dégradé ».</p>':''}
+    ${DB.lst.filter(r=>r.liste===n).sort((a,b)=>(+a.ordre||99)-(+b.ordre||99)).map(r=>`<span class="chip" style="padding:4px 8px;margin:3px">${pendBadge(r)}${esc(r.valeur)} ${LIST_LOCKED.includes(n) && (DEF_LISTS[n]||[]).includes(String(r.valeur))?'':`<a href="javascript:delListVal(${esc(JSON.stringify(n))},${esc(JSON.stringify(String(r.valeur)))})" style="color:var(--crit);text-decoration:none;margin-left:4px">✕</a>`}</span>`).join('') || `<span class="muted">Valeurs par défaut : ${esc((DEF_LISTS[n]||[]).join(', '))}</span>`}
     <div class="inline" style="margin-top:8px"><input type="text" id="lv_${n}" placeholder="Ajouter une valeur"><button class="btn sm" style="flex:none" onclick="addListVal('${n}')">Ajouter</button></div></div></div>`).join('')}</div>`;
 }
 function addListVal(n){ const v = $('#lv_'+n).value.trim(); if(!v) return; const cur = DB.lst.filter(r=>r.liste===n); if(cur.some(r=>norm(r.valeur)===norm(v))) return toast('Déjà dans la liste');
