@@ -326,6 +326,8 @@ body.simple .content{max-width:640px;margin:0 auto}
 body.simple .scanbtn{display:none}
 .phgrid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.phgrid div{position:relative}.phgrid img{width:86px;height:86px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.phgrid button{position:absolute;top:2px;right:2px;padding:0 6px;min-height:0}
 
+@media(max-width:760px){ .top #topctl{flex-wrap:wrap;gap:6px} .top #topctl .btn{padding:6px 10px;font-size:13px} svg.chart{min-height:200px} }
+
 </style>
 </head>
 <body>
@@ -333,7 +335,7 @@ body.simple .scanbtn{display:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:27</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:42</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><button class="btn sm scanbtn" onclick="scanner()" title="Scanner le QR code ou le code-barres d'une machine">📷 Scanner</button><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -13630,7 +13632,8 @@ document.addEventListener('mousemove', e=>{
 /* graphiques SVG */
 function niceMax(v){ if(v<=0) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); for(const k of [1,2,2.5,5,10]) if(k*p>=v) return k*p; return 10*p; }
 function vbar({cats, series, h=230, fmt=v=>fmtH(v), ref=null, refLabel='', int=false}){
-  const W=680, Lm=44, R=10, T=14, B=26, ph=h-T-B, pw=W-Lm-R;
+  const mob = isMobile(); if(mob) h = Math.max(h, 260);
+  const W = mob ? 380 : 680, Lm=44, R=10, T=14, B=26, ph=h-T-B, pw=W-Lm-R;
   const tot = cats.map((_,i)=>series.reduce((a,s)=>a+(s.values[i]||0),0));
   let max = niceMax(Math.max(...tot, ref||0)*1.05);
   if(int){ const v=Math.max(...tot,1)*1.05; max=[4,8,12,16,20,40,60,80,100,120,160,200,400,800].find(c=>c>=v)||Math.ceil(v/100)*100; }
@@ -13647,7 +13650,7 @@ function vbar({cats, series, h=230, fmt=v=>fmtH(v), ref=null, refLabel='', int=f
       g+= top ? `<path d="M${x},${y0} V${y+r} Q${x},${y} ${x+r},${y} H${x+barW-r} Q${x+barW},${y} ${x+barW},${y+r} V${y0} Z" fill="${s.color}"/>`
               : `<rect x="${x}" y="${y}" width="${barW}" height="${Math.max(0,hh-2)}" fill="${s.color}"/>`;
       y0 = y; });
-    g+=`<text x="${Lm+bw*i+bw/2}" y="${h-8}" text-anchor="middle">${esc(c)}</text></g>`;
+    g+=`<text x="${Lm+bw*i+bw/2}" y="${h-8}" text-anchor="middle">${esc(mob && cats.length===12 && cats[0]===MOIS[0] ? 'JFMAMJJASOND'[i] : c)}</text></g>`;
   });
   if(ref!=null){ const y=T+ph-ph*ref/max; g+=`<line x1="${Lm}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--crit)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-R}" y="${y-5}" text-anchor="end" style="fill:var(--crit);font-weight:600">${esc(refLabel)}</text>`; }
   return g+'</svg>';
@@ -13673,7 +13676,7 @@ const ICONS = {
   menu:'<path d="M3 6h18M3 12h18M3 18h18"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>', qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/>', plus:'<path d="M12 5v14M5 12h14"/>'
 };
 const svgI = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
-const ROUTES = [['#/','Accueil','home'],['#/courante','Maintenance courante','wrench'],['#/preventif','Maintenance préventive','cal'],['#/demandes','Demandes','inbox'],['#/machines','Parc machines','mach'],['#/stock','Stock pièces','box'],['#/indicateurs','Indicateurs','kpi'],['#/heures','Heures maintenance','clock'],['#/parametres','Paramètres','set'],['#/aide','Mode d\'emploi','help']];
+const ROUTES = [['#/','Accueil','home'],['#/courante','Maintenance courante','wrench'],['#/preventif','Maintenance préventive','cal'],['#/demandes','Demandes','inbox'],['#/machines','Parc machines · fiches de vie','mach'],['#/stock','Stock pièces','box'],['#/indicateurs','Indicateurs','kpi'],['#/heures','Heures maintenance','clock'],['#/parametres','Paramètres','set'],['#/aide','Mode d\'emploi','help']];
 function counts(){ return {pannes: machinesEnPanne().length, prev: prevAll().filter(x=>['à faire','en retard'].includes(x.i.statut)).length, dem: DB.dem.filter(d=>d.statut==='Nouvelle').length, stock: stockBas().length}; }
 function onRoute(href){ const h = location.hash||'#/'; return href==='#/' ? (h==='#/'||h==='') : h.startsWith(href); }
 function renderNav(){
@@ -13682,7 +13685,9 @@ function renderNav(){
   const it = (href,lab,ic,c) => `<a href="${href}" class="${onRoute(href)?'on':''}">${svgI(ic)}<span>${lab}</span>${c?`<i>${c}</i>`:''}</a>`;
   $('#bnav').innerHTML = it('#/','Accueil','home')+it('#/courante','Courante','wrench',n.pannes)+`<a href="javascript:quickAdd()" class="plus">${svgI('plus')}</a>`+it('#/preventif','Préventif','cal',n.prev)+`<a href="javascript:menuMobile()">${svgI('menu')}<span>Menu</span></a>`;
 }
-function menuMobile(){ openModal(`<div class="drawer-h"><h2 style="flex:1">Menu</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">${ROUTES.map(([h,l,ic])=>`<a href="${h}" onclick="closeModal()">${svgI(ic)}${l}</a>`).join('')}</div>`); }
+const appVersion = () => (document.querySelector('.side-foot:last-child')?.textContent||'').replace('Version ','');
+function menuMobile(){ openModal(`<div class="drawer-h"><h2 style="flex:1">Menu</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">${ROUTES.map(([h,l,ic])=>`<a href="${h}" onclick="closeModal()">${svgI(ic)}${l}</a>`).join('')}
+  <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Fichier : <b>${esc(SRC?.name||'—')}</b>${MODE==='local'?' (mode essai)':''}<br>Version de l'appli : ${esc(appVersion())}</p></div>`); }
 function quickAdd(){ openModal(`<div class="drawer-h"><h2 style="flex:1">Ajouter</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">
   <a href="#/fiche/new" onclick="closeModal()">${svgI('wrench')}Nouvelle fiche d'intervention</a>
   <a href="#/preventif" onclick="closeModal()">${svgI('cal')}Enregistrer un préventif</a>
@@ -13755,6 +13760,7 @@ function viewHome(V){
     ${MISSING.has('art')?'':`<div class="card"><div class="card-h"><h3>Stock bas</h3><span class="sub">${n.stock}</span><span class="sp"></span><a class="btn sm" href="#/stock">Voir</a></div><div class="card-b">
       ${n.stock ? stockBas().map(a=>`<div class="alert-row" style="cursor:pointer" onclick="go('#/article/${encodeURIComponent(a.ref_article)}')"><span class="badge b-warn">${fmtN(stockOf(a.ref_article),2)} ${esc(a.unite||'')}</span><div class="t"><b>${esc(a.designation)}</b><span>Mini : ${esc(a.stock_mini)} · ${esc(a.ref_article)}</span></div></div>`).join('') : '<div class="empty">Aucun article sous le stock mini</div>'}</div></div>`}
   </div>
+  <p class="muted" style="font-size:12.5px;margin-top:18px;text-align:center">Fichier utilisé : <b>${esc(SRC?.name||'—')}</b>${MODE==='local'?' (mode essai)':''} · version de l'appli ${esc(appVersion())} · <a href="#/parametres/fichier">changer de fichier</a></p>
   ${QERR.length?`<div class="banner" style="margin-top:16px">⚠ ${QERR.length} modification(s) n'ont pas pu être enregistrées dans le BD3. <a href="#/parametres/envois">Voir</a></div>`:''}`;
 }
 
@@ -14335,7 +14341,8 @@ function viewMachines(V){
   V.innerHTML = `<div class="filters"><input type="search" placeholder="Rechercher une machine" value="${esc(MF.q)}" oninput="MF.q=this.value;drawMachines()">
     <select onchange="MF.etat=this.value;drawMachines()">${opts([...L('etat_parc'),'En panne'],MF.etat,{blankLabel:'Toutes les machines'})}</select>
     <select onchange="MF.crit=this.value;drawMachines()">${opts(L('criticite'),MF.crit,{blankLabel:'Toutes criticités'})}</select>
-    <span class="muted" id="mcount"></span></div><div id="mlist"></div>`;
+    <span class="muted" id="mcount"></span></div>
+    <div class="banner" style="margin-bottom:12px">👉 Clique sur une machine pour ouvrir sa <b>fiche de vie</b> (toutes ses pannes, arrêts, pièces, préventif — imprimable).</div><div id="mlist"></div>`;
   drawMachines();
 }
 function machinesFiltrees(){
@@ -14355,7 +14362,7 @@ function drawMachines(){
   const byB = {}; l.forEach(m=>(byB[`${String(m.num_bat).padStart(3,'0')}|${m.batiment}`] ||= []).push(m));
   const y = +YEAR;
   $('#mlist').innerHTML = Object.keys(byB).sort().map(k=>`<div class="bat-h">${esc(k.split('|')[1]||'Sans bâtiment')} <span class="muted">· bât. ${esc(+k.split('|')[0]||'')}</span></div><div class="mcards">${byB[k].map(m=>{ const s=machState(m.num_machine); let h=0; for(let mo=1;mo<=12;mo++) h+=indispoH(m.num_machine,y,mo);
-    return `<div class="mcard" onclick="go('#/machine/${encodeURIComponent(m.num_machine)}')"><div class="n">${esc(m.num_machine)}${m.criticite?` · ${esc(m.criticite.split(' ')[0])}`:''}${norm(m.suivi_indicateurs)==='non'?' · hors indicateurs':''}</div><div class="t">${pendBadge(m)}${esc(m.nom_machine)}</div><div class="s">${badge(s)}<span>${h?fmtH(h)+' h indispo '+y:''}</span></div></div>`; }).join('')}</div>`).join('') || '<div class="empty">Aucune machine</div>';
+    return `<div class="mcard" onclick="go('#/machine/${encodeURIComponent(m.num_machine)}')"><div class="n">${esc(m.num_machine)}${m.criticite?` · ${esc(m.criticite.split(' ')[0])}`:''}${norm(m.suivi_indicateurs)==='non'?' · hors indicateurs':''}</div><div class="t">${pendBadge(m)}${esc(m.nom_machine)}</div><div class="s">${badge(s)}<span>${h?fmtH(h)+' h indispo '+y:''}</span></div><div class="muted" style="font-size:12px;margin-top:4px">Fiche de vie ›</div></div>`; }).join('')}</div>`).join('') || '<div class="empty">Aucune machine</div>';
 }
 function viewMachine(V, n){
   const m = idx().mach.get(String(n)); if(!m){ V.innerHTML='<div class="empty">Machine introuvable</div>'; return; }
@@ -14376,10 +14383,10 @@ function viewMachine(V, n){
     <div class="card"><div class="card-h"><h3>Indisponibilité ${y}</h3><span class="sub">${fmtH(ih.reduce((a,b)=>a+b,0))} h</span></div><div class="card-b">${vbar({cats:MOIS, series:[{name:'Indisponibilité', color:'var(--s1)', values:ih}], h:200, fmt:v=>fmtH(v)+' h'})}
       <div class="note">Taux par mois : ${ih.map((h,k)=>h&&ht[k]?`<span ${h/ht[k]>seuil?'style="color:var(--crit);font-weight:600"':''}>${MOIS[k]} ${fmtP(h/ht[k])}</span>`:'').filter(Boolean).join(' · ')||'aucune indisponibilité'}</div></div></div>
   </div>
+  <div class="card" style="margin-top:16px" id="fdv"></div>
   ${s.open.length?`<div class="card" style="margin-top:16px"><div class="card-h"><h3>Fiches ouvertes</h3></div><div class="card-b">${s.open.map(openRow).join('')}</div></div>`:''}
   ${usageMachineBlock(n)}
   ${plans.length?`<div class="card" style="margin-top:16px"><div class="card-h"><h3>Préventif</h3></div><div class="card-b">${plans.map(({p,i})=>prevRow(p,i)).join('')}</div></div>`:''}
-  <div class="card" style="margin-top:16px" id="fdv"></div>
   <div class="grid g2" style="margin-top:16px"><div class="card"><div class="card-b">${docsBlock('Machine', n, n)}</div></div><div class="card"><div class="card-b">${threadBlock('Machine', n)}</div></div></div>`;
   drawFDV(n);
 }
@@ -14911,7 +14918,7 @@ function viewSettings(V, tab){
 }
 function setFichier(el){
   el.innerHTML = `<div class="card"><div class="card-b"><dl class="dl">
-    <dt>Version de l'appli</dt><dd>${esc(document.querySelector('.side-foot:last-child')?.textContent.replace('Version ','')||'')}</dd>
+    <dt>Version de l'appli</dt><dd>${esc(appVersion())}</dd>
     <dt>Mode</dt><dd>${MODE==='local'?'<b>Essai</b> : fichier ouvert depuis l\'ordinateur, rien n\'est envoyé dans OneDrive':'Connecté à OneDrive'}</dd>
     <dt>Fichier</dt><dd>${esc(SRC?.name||'—')} ${SRC?.webUrl?`· <a href="${esc(SRC.webUrl)}" target="_blank" rel="noopener">ouvrir dans Excel</a>`:''}</dd>
     <dt>Dernière lecture</dt><dd>${SRC?.readAt?new Date(SRC.readAt).toLocaleString('fr-FR'):'—'}</dd>
