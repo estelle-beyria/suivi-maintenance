@@ -327,6 +327,52 @@ body.simple .scanbtn{display:none}
 .phgrid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.phgrid div{position:relative}.phgrid img{width:86px;height:86px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.phgrid button{position:absolute;top:2px;right:2px;padding:0 6px;min-height:0}
 
 @media(max-width:760px){ .top #topctl{flex-wrap:wrap;gap:6px} .top #topctl .btn{padding:6px 10px;font-size:13px} svg.chart{min-height:200px} }
+/* ---- recherche machine ---- */
+.msearch{position:relative}
+.msug{display:none;position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow);max-height:320px;overflow:auto;margin-top:4px}
+.msug button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 12px;font:inherit;cursor:pointer}
+.msug button:hover,.msug button:active{background:var(--accent-bg,#e6f2f0)}
+.msug button span{margin-left:auto;color:var(--text-3);font-size:12px}
+.msug-h{font-size:12px;color:var(--text-3);padding:6px 12px;background:#f7f8fa}
+.mrecent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12.5px}
+.mrecent .chip{cursor:pointer;border:1px solid var(--line-2);background:#fff;font:inherit;font-size:12.5px}
+/* ---- boutons à toucher ---- */
+.chipsel{display:flex;flex-wrap:wrap;gap:6px}
+.chipsel .cs{position:relative;cursor:pointer;margin:0}
+.chipsel .cs input{position:absolute;opacity:0;width:0;height:0;min-height:0!important}
+.chipsel .cs span{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;font-weight:600;font-size:14px;color:var(--text-2);user-select:none}
+.chipsel .cs input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
+.chipsel .cs input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.f.err .chipsel .cs span{border-color:var(--crit)}
+details.more{border:1px dashed var(--line-2);border-radius:10px;padding:10px 12px}
+details.more summary,details.hsd summary{cursor:pointer;font-weight:600}
+.form-actions{flex-direction:row!important;gap:8px;justify-content:flex-end;margin-top:8px}
+.dph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dph>div{position:relative}.dph img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.dph button{position:absolute;top:2px;right:2px;min-height:0!important;padding:2px 6px}
+.btn.big{width:100%;justify-content:center;min-height:48px;font-size:15px}
+.hline{display:block;padding:12px 14px;background:var(--warn-bg);color:var(--warn);border-radius:10px;text-decoration:none;margin-top:12px}
+.hcard{margin-bottom:12px}
+.mquick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.mquick .btn{flex:1 1 30%;justify-content:center}
+.qri{font-size:22px;line-height:22px;height:22px}
+@media(min-width:761px){.hide-d{display:none!important}}
+@media(max-width:760px){
+  .hide-m{display:none!important}
+  .top{flex-wrap:nowrap}
+  .top h1{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .scanbtn,.top #userchip{display:none}
+  .netchip{order:0;flex:none;font-size:11px;padding:3px 8px}
+  .top #topctl:empty{display:none}
+  .top:has(#topctl:not(:empty)){flex-wrap:wrap}
+  .top #topctl{flex:1 1 100%}
+  .filters{display:none}.filters.show{display:flex}
+  .fiche-form .form-actions{position:sticky;bottom:72px;background:#fff;padding:10px 0;margin:0 -2px;z-index:5;border-top:1px solid var(--line)}
+  .fiche-form .form-actions .btn{flex:1;justify-content:center;min-height:48px}
+  .chipsel .cs span{min-height:44px;font-size:15px}
+  .alert-row .btn.pri{min-height:44px;padding:8px 16px}
+}
+.ulink{color:var(--accent);text-decoration:underline;cursor:pointer;font-weight:600}
+.mnav .mquick .btn.pri,.mnav .mquick .btn.pri svg{color:#fff;stroke:#fff}
 
 </style>
 </head>
@@ -335,7 +381,7 @@ body.simple .scanbtn{display:none}
   <aside class="side">
     <div class="brand"><div class="brand-mark">BE</div><div><b>Suivi Maintenance</b><small>Beyria Emballages</small></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 21/12 16:42</div>
+    <div class="side-foot"><span class="dot"></span><span id="savestate">—</span></div><div class="side-foot" style="padding-top:0;opacity:.7">Version 22/12 07:02</div>
   </aside>
   <main class="main">
     <header class="top"><h1 id="title"></h1><div class="sp"></div><button class="btn sm scanbtn" onclick="scanner()" title="Scanner le QR code ou le code-barres d'une machine">📷 Scanner</button><span id="userchip" class="userchip" onclick="askUser()"></span><span id="netchip" class="netchip" onclick="go('#/parametres/envois')"></span><div id="topctl" class="inline" style="flex:none"></div></header>
@@ -13619,6 +13665,44 @@ const formData = f => Object.fromEntries(new FormData(f).entries());
 function machineDatalist(){ return `<datalist id="dl-mach">${DB.mach.filter(m=>m.etat!=='HS - Rebut').map(m=>`<option value="${esc(machLabel(m.num_machine))}">`).join('')}</datalist>`; }
 function parseMachine(v){ const s=String(v||'').trim(); if(!s) return null; const n = s.split('—')[0].trim().replace(',','.'); return idx().mach.get(n) || DB.mach.find(m=>norm(m.nom_machine)===norm(s)) || null; }
 function askConfirm(msg){ return confirm(msg); }
+/* ---- recherche de machine : par numéro ou par nom, toutes les propositions ---- */
+const fold = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/,/g,'.').trim();
+const numKey = n => String(n).split('.').map(x=>String(+x||0).padStart(4,'0')).join('.');
+function machMatches(q){
+  const toks = fold(q).split('—')[0].split(/\s+/).filter(Boolean).map(t=>t.replace(/^m(?=\d)/,''));
+  const l = DB.mach.filter(m=>m.etat!=='HS - Rebut');
+  if(!toks.length) return [];
+  const hit = l.filter(m=>{ const h = fold(`${m.num_machine} ${m.nom_machine} ${m.batiment||''} ${m.marque||''} ${m.modele||''}`); return toks.every(t=>h.includes(t)); });
+  const q0 = toks.join(' ');
+  const score = m => { const n = fold(m.num_machine), nm = fold(m.nom_machine);
+    if(n===q0) return 0; if(n.startsWith(q0)) return 1; if(nm===q0) return 2; if(nm.includes(q0)) return 3;
+    if(toks.every(t=>nm.includes(t))) return 4; if(nm.split(/[\s_\-]+/).some(w=>w.startsWith(toks[0]))) return 5; return 6; };
+  return hit.map(m=>[score(m),m]).sort((a,b)=>a[0]-b[0] || numKey(a[1].num_machine).localeCompare(numKey(b[1].num_machine))).map(x=>x[1]);
+}
+const RECENT_KEY = 'beyria-bd3-recent-mach';
+function recentMach(){ try{ return (JSON.parse(localStorage.getItem(RECENT_KEY))||[]).filter(n=>idx().mach.get(n)); }catch(e){ return []; } }
+function pushRecent(n){ if(!n) return; try{ const l = [n, ...recentMach().filter(x=>x!==n)].slice(0,5); localStorage.setItem(RECENT_KEY, JSON.stringify(l)); }catch(e){} }
+function machField(val='', {ph='Tape le n° ou le nom (ex. 13.03 ou raimann)', extra='', recent=true}={}){
+  const rec = recent ? recentMach() : [];
+  return `<div class="msearch"><input type="text" name="machine" value="${esc(val)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(ph)}" oninput="machSug(this);${extra}" onfocus="machSug(this)" onblur="setTimeout(()=>machSugHide(this),250)"><div class="msug"></div></div>
+  ${rec.length?`<div class="mrecent"><span class="muted">Récentes :</span>${rec.map(n=>{ const m = idx().mach.get(n); return `<button type="button" class="chip" onclick="machSet(this.closest('.f,.form,form').querySelector('[name=machine]'),'${esc(n)}')">${esc(n)} · ${esc(m.nom_machine)}</button>`; }).join('')}</div>`:''}`;
+}
+function machSug(inp){
+  const box = inp.parentElement.querySelector('.msug'); if(!box) return;
+  const v = inp.value; const cur = parseMachine(v);
+  if(!v.trim() || (cur && v===machLabel(cur.num_machine))){ box.innerHTML=''; box.style.display='none'; return; }
+  const l = machMatches(v);
+  box.innerHTML = l.length ? `<div class="msug-h">${l.length} machine${l.length>1?'s':''}</div>`+l.map(m=>`<button type="button" onmousedown="event.preventDefault()" onclick="machSet(this.closest('.msearch').querySelector('input'),'${esc(m.num_machine)}')"><b>${esc(m.num_machine)}</b> ${esc(m.nom_machine)}<span>${esc(m.batiment||'')}</span></button>`).join('') : '<div class="msug-h">Aucune machine ne correspond</div>';
+  box.style.display='block';
+}
+function machSugHide(inp){ const b = inp.parentElement.querySelector('.msug'); if(b) b.style.display='none'; }
+function machSet(inp, n){ if(!inp) return; inp.value = machLabel(n); machSugHide(inp); inp.dispatchEvent(new Event('input', {bubbles:true})); inp.blur(); }
+/* ---- boutons à toucher (au lieu des listes déroulantes) ---- */
+function CH(name, values, cur, {multi=false, extra=''}={}){
+  const sel = multi ? [].concat(cur||[]).filter(Boolean) : [cur];
+  const vals = [...values]; sel.forEach(v=>{ if(v && !vals.includes(v)) vals.push(v); });
+  return `<div class="chipsel" ${extra}>${vals.map(v=>`<label class="cs"><input type="${multi?'checkbox':'radio'}" name="${name}" value="${esc(v)}" ${sel.includes(v)?'checked':''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+}
 
 /* infobulles des graphiques */
 document.addEventListener('mousemove', e=>{
@@ -13683,10 +13767,12 @@ function renderNav(){
   const n = counts(); const cnt = {wrench:n.pannes, cal:n.prev, inbox:n.dem, box:n.stock};
   $('#nav').innerHTML = ROUTES.map(([href,lab,ic])=>`<a href="${href}" class="${onRoute(href)?'on':''}">${svgI(ic)}${lab}${cnt[ic]?`<span class="count">${cnt[ic]}</span>`:''}</a>`).join('');
   const it = (href,lab,ic,c) => `<a href="${href}" class="${onRoute(href)?'on':''}">${svgI(ic)}<span>${lab}</span>${c?`<i>${c}</i>`:''}</a>`;
-  $('#bnav').innerHTML = it('#/','Accueil','home')+it('#/courante','Courante','wrench',n.pannes)+`<a href="javascript:quickAdd()" class="plus">${svgI('plus')}</a>`+it('#/preventif','Préventif','cal',n.prev)+`<a href="javascript:menuMobile()">${svgI('menu')}<span>Menu</span></a>`;
+  $('#bnav').innerHTML = it('#/','Accueil','home')+it('#/courante','Pannes','wrench',n.pannes)+`<a href="#/fiche/new" class="plus" title="Nouvelle fiche">${svgI('plus')}</a>`+`<a href="javascript:scanner()"><span class="qri">▦</span><span>Scanner</span></a>`+`<a href="javascript:menuMobile()">${svgI('menu')}<span>Menu</span>${n.dem?`<i>${n.dem}</i>`:''}</a>`;
 }
 const appVersion = () => (document.querySelector('.side-foot:last-child')?.textContent||'').replace('Version ','');
-function menuMobile(){ openModal(`<div class="drawer-h"><h2 style="flex:1">Menu</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">${ROUTES.map(([h,l,ic])=>`<a href="${h}" onclick="closeModal()">${svgI(ic)}${l}</a>`).join('')}
+function menuMobile(){ const n = counts(); openModal(`<div class="drawer-h"><h2 style="flex:1">Menu</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">
+  <div class="mquick"><a class="btn pri" href="#/fiche/new" onclick="closeModal()">${svgI('wrench')}Nouvelle fiche</a><a class="btn" href="#/preventif" onclick="closeModal()">${svgI('cal')}Préventif${n.prev?` (${n.prev})`:''}</a><a class="btn" href="#/demande/new" onclick="closeModal()">${svgI('inbox')}Signaler</a></div>
+  <p class="muted" style="font-size:13px;margin:4px 4px 8px">👤 ${USER?esc(USER):'Personne'} · <span class="ulink" onclick="closeModal();askUser()">changer</span></p>${ROUTES.map(([h,l,ic])=>`<a href="${h}" onclick="closeModal()">${svgI(ic)}${l}</a>`).join('')}
   <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Fichier : <b>${esc(SRC?.name||'—')}</b>${MODE==='local'?' (mode essai)':''}<br>Version de l'appli : ${esc(appVersion())}</p></div>`); }
 function quickAdd(){ openModal(`<div class="drawer-h"><h2 style="flex:1">Ajouter</h2><button class="btn sm" onclick="closeModal()">Fermer</button></div><div class="drawer-b mnav">
   <a href="#/fiche/new" onclick="closeModal()">${svgI('wrench')}Nouvelle fiche d'intervention</a>
@@ -13735,7 +13821,27 @@ let RAWSEG = [];
 const qs = s => Object.fromEntries(String(s||'').split('&').filter(Boolean).map(p=>p.split('=').map(decodeURIComponent)));
 
 /* =================== Accueil =================== */
+function viewHomeMobile(V){
+  setTitle('Accueil');
+  const n = counts(), openF = DB.inter.filter(isOpen).sort((a,b)=>String(b.debut).localeCompare(String(a.debut)));
+  const prev = prevAll().filter(x=>['à faire','en retard'].includes(x.i.statut)).sort((a,b)=>(a.i.next?.ech||0)-(b.i.next?.ech||0));
+  const dem = MISSING.has('dem') ? [] : DB.dem.filter(d=>d.statut==='Nouvelle');
+  V.innerHTML = `
+  <div class="hello">Bonjour${USER?' '+esc(USER.split(' ')[0]):''} 👋 <span class="muted">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+  ${QERR.length?`<div class="banner" style="margin-bottom:12px">⚠ ${QERR.length} modification(s) non enregistrée(s) dans le BD3. <a href="#/parametres/envois">Voir</a></div>`:''}
+  ${dem.length?`<div class="card hcard"><div class="card-h"><h3>📥 Demandes à traiter</h3><span class="sub">${dem.length}</span><span class="sp"></span><a class="btn sm" href="#/demandes">Tout voir</a></div><div class="card-b">${dem.slice(0,4).map(demRow).join('')}</div></div>`:''}
+  <div class="card hcard"><div class="card-h"><h3>🔧 Pannes en cours</h3><span class="sub">${openF.length} fiche(s) · ${n.pannes} machine(s)</span></div><div class="card-b">
+    ${openF.length ? openF.map(openRow).join('') : '<div class="empty">Aucune panne en cours 👍</div>'}
+    <a class="btn pri big" href="#/fiche/new" style="margin-top:10px">${svgI('plus')}Nouvelle fiche d'intervention</a>
+  </div></div>
+  <div class="card hcard"><div class="card-h"><h3>📅 Préventif à faire</h3><span class="sub">${prev.length}</span><span class="sp"></span><a class="btn sm" href="#/preventif">Tout voir</a></div><div class="card-b">
+    ${prev.length ? prev.slice(0,5).map(({p,i})=>prevRow(p,i)).join('') : '<div class="empty">Rien à faire pour le moment</div>'}
+  </div></div>
+  ${!MISSING.has('art') && n.stock ? `<a class="hline" href="#/stock">📦 <b>${n.stock}</b> pièce(s) sous le stock mini ›</a>`:''}
+  <p class="muted" style="font-size:12px;margin-top:18px;text-align:center">${esc(SRC?.name||'—')}${MODE==='local'?' (mode essai)':''} · version ${esc(appVersion())}</p>`;
+}
 function viewHome(V){
+  if(isMobile()) return viewHomeMobile(V);
   setTitle('Accueil');
   const n = counts(), pannes = machinesEnPanne();
   const prev = prevAll().filter(x=>['à faire','en retard'].includes(x.i.statut)).sort((a,b)=>(a.i.next?.ech||0)-(b.i.next?.ech||0));
@@ -13822,9 +13928,10 @@ function viewCourante(V){
     ${openF.length ? openF.map(openRow).join('') : '<div class="empty">Aucune fiche ouverte : toutes les pannes sont levées.</div>'}
   </div></div>
   <div class="card" style="margin-top:16px"><div class="card-h"><h3>Toutes les fiches</h3><span class="sub" id="lcount"></span><span class="sp"></span><button class="btn sm" onclick="exportFiches()">Exporter (Excel)</button></div><div class="card-b">
+    <div class="inline mobile-only" style="margin-bottom:10px"><input type="search" placeholder="Rechercher (machine, n°, description…)" value="${esc(LF.q)}" oninput="LF.q=this.value;LF.lim=20;drawFiches()"><button class="btn" style="flex:none" onclick="document.querySelector('.filters').classList.toggle('show')">Filtres${[LF.year,LF.type,LF.statut,LF.res,LF.bat].filter(Boolean).length?' ●':''}</button></div>
     <div class="filters">
-      <input type="search" placeholder="Rechercher (machine, description, n° fiche…)" value="${esc(LF.q)}" oninput="LF.q=this.value;drawFiches()">
-      <select onchange="LF.year=this.value;drawFiches()"><option value="">Toutes années</option>${years().map(y=>`<option ${y===LF.year?'selected':''}>${y}</option>`).join('')}</select>
+      <input type="search" class="hide-m" placeholder="Rechercher (machine, description, n° fiche…)" value="${esc(LF.q)}" oninput="LF.q=this.value;drawFiches()">
+      <select onchange="LF.year=this.value;LF.lim=20;drawFiches()"><option value="">Toutes années</option>${years().map(y=>`<option ${y===LF.year?'selected':''}>${y}</option>`).join('')}</select>
       <select onchange="LF.type=this.value;drawFiches()">${opts(L('type'),LF.type,{blankLabel:'Tous types'})}</select>
       <select onchange="LF.statut=this.value;drawFiches()">${opts(['Ouverte','Close'],LF.statut,{blankLabel:'Ouvertes et closes'})}</select>
       <select onchange="LF.res=this.value;drawFiches()">${opts(L('resultat'),LF.res,{blankLabel:'Tous résultats'})}</select>
@@ -13856,7 +13963,8 @@ function drawFiches(){
   const l = filteredFiches(); $('#lcount').textContent = `${l.length} fiche(s)`;
   const c = calc();
   if(isMobile()){
-    $('#ltab').innerHTML = l.length ? `<div class="mlist">${l.slice(0,300).map(i=>{ const m=machineOf(i.num_machine); return `<div class="mitem" onclick="openFiche('${esc(i.id)}')"><div class="mi-top"><b>${esc(ficheLabel(i))} · ${esc(m.num_machine)} ${esc(m.nom_machine)}</b><span class="muted">${frDate(i.debut)}</span></div><div class="mi-desc">${esc(i.description||i.nature||'')}</div><div class="mi-badges">${pendBadge(i)}${typeTag(i.type)}${ficheRes(i)}${etatBadge(i)}</div></div>`; }).join('')}</div>` : '<div class="empty">Aucune fiche</div>';
+    const lim = LF.lim||20;
+    $('#ltab').innerHTML = l.length ? `<div class="mlist">${l.slice(0,lim).map(i=>{ const m=machineOf(i.num_machine); return `<div class="mitem" onclick="openFiche('${esc(i.id)}')"><div class="mi-top"><b>${esc(ficheLabel(i))} · ${esc(m.num_machine)} ${esc(m.nom_machine)}</b><span class="muted">${frDate(i.debut)}</span></div><div class="mi-desc">${esc(i.description||i.nature||'')}</div><div class="mi-badges">${pendBadge(i)}${typeTag(i.type)}${ficheRes(i)}${etatBadge(i)}</div></div>`; }).join('')}</div>${l.length>lim?`<button class="btn big" style="margin-top:10px" onclick="LF.lim=${lim+20};drawFiches()">Voir plus (${l.length-lim} autres)</button>`:''}` : '<div class="empty">Aucune fiche</div>';
     return;
   }
   const th = (k,l) => `<th onclick="sortBy('${k}')">${l}${LF.sort===k?(LF.dir>0?' ▲':' ▼'):''}</th>`;
@@ -13967,42 +14075,46 @@ function viewFicheForm(V, mode, arg){
   setTitle(isNew ? 'Nouvelle fiche d\'intervention' : `Modifier la fiche ${ficheLabel(i)}`);
   const jn = i ? journal(i).length : 0;
   const iv = intervenants('Courante'), tm = r.temps_passe_min===''||r.temps_passe_min==null ? '' : +r.temps_passe_min;
-  V.innerHTML = `${machineDatalist()}
-  <form class="card keep" id="frm" onsubmit="saveFiche(event, ${isNew?'null':`'${esc(i.id)}'`})" novalidate><div class="card-b form" style="padding-top:18px">
+  const ivSel = [r.intervenant_1, r.intervenant_2, r.intervenant_3].filter(Boolean);
+  if(isNew) DEMPH = [];
+  V.innerHTML = `
+  <form class="card keep fiche-form" id="frm" onsubmit="saveFiche(event, ${isNew?'null':`'${esc(i.id)}'`})" novalidate><div class="card-b form" style="padding-top:18px">
     ${r.id_demande?`<div class="banner" style="grid-column:span 12">Fiche créée à partir de la demande ${esc(r.id_demande)}</div>`:''}
     ${r.id_realisation_prev?`<div class="banner" style="grid-column:span 12">Fiche liée au préventif ${esc(r.id_realisation_prev)}</div>`:''}
     <div class="section-t">Machine</div>
-    ${F('Machine', `<div class="inline"><input type="text" name="machine" list="dl-mach" value="${esc(machLabel(r.num_machine))}" oninput="pickMachine(this.value)" placeholder="N° ou nom de la machine" autocomplete="off" required><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{const i=document.querySelector('#frm [name=machine]'); i.value=machLabel(n); i.dispatchEvent(new Event('input'));})" title="Scanner la machine">📷</button></div>`, {w:'w2', req:true})}
-    <div class="f w2"><label>&nbsp;</label><div class="machine-pick" id="mpick">—</div></div>
+    ${F('Machine', `<div class="inline"><div style="flex:1">${machField(machLabel(r.num_machine), {extra:'pickMachine(this.value)'})}</div><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{ machSet($('#frm [name=machine]'), n); })" title="Scanner le QR code de la machine">📷</button></div>`, {req:true, w:'w2'})}
+    <div class="f w2"><label class="hide-m">&nbsp;</label><div class="machine-pick" id="mpick">—</div></div>
     <div class="section-t">Intervention</div>
-    ${F('Type', S('type', L('type'), r.type, {blank:false}), {req:true})}
+    ${F('Type', CH('type', L('type'), r.type), {req:true, w:'w4'})}
     ${F('Nature', S('nature', natures(), r.nature), {req:true})}
-    ${F('Prestation', S('prestation', L('prestation'), r.prestation, {blank:false}))}
-    ${F('Priorité', S('priorite', L('priorite'), r.priorite))}
-    ${F('Intervenant 1', S('intervenant_1', iv, r.intervenant_1), {req:true})}
-    ${F('Intervenant 2', S('intervenant_2', iv, r.intervenant_2))}
-    ${F('Intervenant 3', S('intervenant_3', iv, r.intervenant_3))}
-    ${F('Temps de chacun (minutes)', `<div class="inline">${[1,2,3].map(k=>I('ti'+k, r['temps_int_'+k]??'', 'number', `min="0" placeholder="int. ${k}" title="Intervenant ${k}"`)).join('')}</div>`, {hint:'Seulement si différent du temps passé (ex. l\'un est resté moins longtemps). Vide = temps passé.'})}
-    ${F('Temps passé', `<div class="inline">${I('th', tm===''?'':Math.floor(tm/60), 'number',`min="0" placeholder="h" ${jn?'readonly':''}`)}${I('tm', tm===''?'':tm%60, 'number',`min="0" max="59" placeholder="min" ${jn?'readonly':''}`)}</div>`, {hint: jn?`Calculé à partir du journal (${jn} journée(s))`:''})}
+    ${F('Qui est intervenu ?', CH('iv', iv, ivSel, {multi:true}), {req:true, w:'w4', hint:'Touche un ou plusieurs noms (3 maximum).'})}
     ${F('Début', I('debut', r.debut, 'datetime-local', 'required'), {req:true})}
     ${F('Fin', I('fin', r.fin||'', 'datetime-local'), {hint:'Vide si pas terminé'})}
-    ${F('Résultat', S('resultat', L('resultat'), r.resultat, {blank:false}))}
-    ${F('État de la machine', S('etat_machine', L('etat_machine'), r.etat_machine, {}, 'onchange="etatHint()"'), {req:true})}
+    ${F('Temps passé', `<div class="inline">${I('th', tm===''?'':Math.floor(tm/60), 'number',`min="0" inputmode="numeric" placeholder="heures" ${jn?'readonly':''}`)}${I('tm', tm===''?'':tm%60, 'number',`min="0" max="59" inputmode="numeric" placeholder="min" ${jn?'readonly':''}`)}</div>`, {hint: jn?'Calculé depuis le journal de travail':''})}
+    ${F('Description', TA('description', r.description, 'placeholder="Panne constatée, travaux réalisés… (tu peux dicter avec le 🎤 du clavier)"'), {w:'w4'})}
+    ${F('État de la machine à la fin de l\'intervention', CH('etat_machine', L('etat_machine'), r.etat_machine, {extra:'onchange="etatHint()"'}), {req:true, w:'w4'})}
     <div class="f w4"><div class="machine-pick" id="ehint" style="background:var(--info-bg);color:var(--info)"></div></div>
-    ${F('Description', TA('description', r.description, 'placeholder="Panne constatée, travaux réalisés…"'), {w:'w4'})}
-    ${F('Coût de sous-traitance (€)', I('cout_sous_traitance', r.cout_sous_traitance||'', 'number', 'min="0" step="0.01"'), {hint:'Si prestataire extérieur'})}
+    ${F('Résultat', CH('resultat', L('resultat'), r.resultat), {w:'w4'})}
+    ${isNew && !MISSING.has('doc') ? `<div class="section-t">Photos</div><div class="f w4"><div class="inline" style="flex-wrap:wrap"><label class="btn pri" style="flex:none">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="addDemPhotos(this)"></label><label class="btn" style="flex:none">🖼 Choisir dans la galerie<input type="file" accept="image/*" multiple style="display:none" onchange="addDemPhotos(this)"></label></div><div class="dph" id="dph"></div><span class="hint">4 photos maximum. Elles sont rangées dans le dossier de la machine et jointes à la fiche.</span></div>`:''}
     ${piecesUI()}
+    <details class="more f w4" ${(r.priorite&&r.priorite!=='Normale')||(r.prestation&&r.prestation!=='Interne')||r.cout_sous_traitance||r.temps_int_1||r.temps_int_2||r.temps_int_3?'open':''}><summary>Plus d'options <span class="muted">(priorité, prestation, sous-traitance, temps de chacun)</span></summary><div class="form" style="margin-top:10px">
+      ${F('Priorité', CH('priorite', L('priorite'), r.priorite), {w:'w4'})}
+      ${F('Prestation', CH('prestation', L('prestation'), r.prestation), {w:'w4'})}
+      ${F('Coût de sous-traitance (€)', I('cout_sous_traitance', r.cout_sous_traitance||'', 'number', 'min="0" step="0.01" inputmode="decimal"'), {hint:'Si prestataire extérieur'})}
+      ${F('Temps de chacun (minutes)', `<div class="inline">${[1,2,3].map(k=>I('ti'+k, r['temps_int_'+k]??'', 'number', `min="0" inputmode="numeric" placeholder="int. ${k}" title="Intervenant ${k}"`)).join('')}</div>`, {hint:'Seulement si différent du temps passé, dans l\'ordre des intervenants cochés.'})}
+    </div></details>
     ${[r.mat_designation,r.mat_reference,r.mat_fournisseur,r.mat_num_cde].some(Boolean)?`<details class="mat f w4" open><summary>Pièce hors stock saisie dans l'ancienne appli (BD2)</summary><div class="form" style="margin-top:8px">
       ${F('Désignation', I('mat_designation', r.mat_designation||''))}${F('Référence', I('mat_reference', r.mat_reference||''))}${F('Fournisseur', I('mat_fournisseur', r.mat_fournisseur||''))}${F('N° commande', I('mat_num_cde', r.mat_num_cde||''))}
       ${F('Équivalent', I('mat_equivalent', r.mat_equivalent||''))}${F('Qté utilisée', I('mat_qte_utilisee', r.mat_qte_utilisee||'', 'number','min="0" step="any"'))}
     </div></details>`:''}
-    <div class="f w4" style="flex-direction:row;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" class="btn" onclick="history.back()">Annuler</button><button class="btn pri">${isNew?'Enregistrer la fiche':'Enregistrer les modifications'}</button></div>
+    <div class="f w4 form-actions"><button type="button" class="btn" onclick="history.back()">Annuler</button><button class="btn pri">${isNew?'Enregistrer la fiche':'Enregistrer les modifications'}</button></div>
   </div></form>`;
   pickMachine(machLabel(r.num_machine)); etatHint(); drawPieces();
 }
 function pickMachine(v){ const m = parseMachine(v); const el=$('#mpick'); if(!el) return; if(!m){ el.textContent = v ? 'Machine non trouvée dans le parc' : '—'; return; } const s = machState(m.num_machine); el.innerHTML = `${esc(m.batiment)} (bât. ${esc(m.num_bat)}) · ${esc(m.nom_machine)} · ${badge(s)}`; }
 function etatHint(){
   const f = $('#frm'); if(!f) return; const e = f.etat_machine.value, h = $('#ehint');
+  if(f.resultat && ['Remise en service','Non utilisée'].includes(e) && f.resultat.value==='En cours'){ const c = [...f.querySelectorAll('[name=resultat]')].find(x=>x.value==='Clôturée'); if(c) c.checked = true; }
   h.textContent = !e ? 'Choisis l\'état de la machine à la fin de ton intervention.'
     : e==='Remise en service' ? 'La fiche sera close : la machine refonctionne. L\'indisponibilité va du début à la fin de l\'intervention.'
     : e==='Non utilisée' ? 'La fiche sera close, sans indisponibilité.'
@@ -14017,9 +14129,9 @@ function piecesUI(){
     <div class="f w4"><div id="pieces"></div>
       <div class="bat-h" style="margin-top:10px">Pièce du stock</div>
       <div class="inline" style="flex-wrap:wrap"><select id="p_art" style="flex:2">${artOptions()}</select><input type="number" id="p_q" value="1" min="0" step="any" style="flex:0 0 90px"><button type="button" class="btn" style="flex:none" onclick="addPiece()">Ajouter</button></div>
-      <div class="bat-h" style="margin-top:10px">Pièce hors stock (commandée, non référencée)</div>
-      <div class="form"><div class="f w2"><input type="text" id="h_des" placeholder="Désignation *"></div><div class="f w2"><input type="text" id="h_ref" placeholder="Référence"></div>
-        <div class="f w2"><input type="text" id="h_four" placeholder="Fournisseur"></div><div class="f w2"><input type="text" id="h_cde" placeholder="N° commande"></div><div class="f w2"><div class="inline"><input type="number" id="h_q" value="1" min="0" step="any" placeholder="Qté" style="flex:0 0 90px"><button type="button" class="btn" style="flex:none" onclick="addPieceHS()">Ajouter</button></div></div></div>
+      <details class="hsd" style="margin-top:10px"><summary class="bat-h" style="cursor:pointer">+ Pièce hors stock (commandée, non référencée)</summary>
+      <div class="form" style="margin-top:8px"><div class="f w2"><input type="text" id="h_des" placeholder="Désignation *"></div><div class="f w2"><input type="text" id="h_ref" placeholder="Référence"></div>
+        <div class="f w2"><input type="text" id="h_four" placeholder="Fournisseur"></div><div class="f w2"><input type="text" id="h_cde" placeholder="N° commande"></div><div class="f w2"><div class="inline"><input type="number" id="h_q" value="1" min="0" step="any" placeholder="Qté" style="flex:0 0 90px"><button type="button" class="btn" style="flex:none" onclick="addPieceHS()">Ajouter</button></div></div></div></details>
       <span class="hint">Autant de pièces que nécessaire. Une pièce du stock fait baisser le stock ; une pièce hors stock est seulement tracée sur la fiche.</span></div>`;
 }
 function drawPieces(){
@@ -14046,7 +14158,9 @@ function ficheRes(i){ return (!isOpen(i) && i.resultat && i.resultat!=='Clôtur�
 function saveFiche(ev, id){
   ev.preventDefault(); const form = ev.target, f = formData(form);
   $$('#frm .f.err').forEach(x=>x.classList.remove('err'));
-  const err = (name, msg) => { const el = form[name]?.closest('.f'); el?.classList.add('err'); toast(msg); el?.scrollIntoView({block:'center'}); return false; };
+  const err = (name, msg) => { let n = form[name]; if(n && !n.closest && n[0]) n = n[0]; const el = n?.closest?.('.f'); el?.classList.add('err'); toast(msg); el?.scrollIntoView({block:'center'}); return false; };
+  if(form.querySelector('[name=iv]')){ const ivs = new FormData(form).getAll('iv'); if(ivs.length>3) return err('iv','3 intervenants maximum'); [1,2,3].forEach(k=>f['intervenant_'+k] = ivs[k-1]||''); if(!ivs.length) return err('iv','Indique qui est intervenu'); }
+  f.type ||= 'Curative'; f.resultat ||= 'En cours'; f.priorite ||= ''; f.prestation ||= '';
   const m = parseMachine(f.machine);
   if(!m) return err('machine','Choisis une machine du parc');
   if(!f.nature) return err('nature','Indique la nature de l\'intervention');
@@ -14067,7 +14181,7 @@ function saveFiche(ev, id){
     if(PANNE.includes(i.etat_machine)){ if(f.resultat==='Clôturée' && wasOpen){ i.statut_fiche='Close'; i.cloture_le ||= i.fin || nowIso(); i.cloture_par ||= USER; } else if(f.resultat!=='Clôturée' && !i.cloture_le) i.statut_fiche='Ouverte'; }
     else { i.statut_fiche='Close'; }
     i.modifie_par = USER; i.modifie_le = nowIso(); if(changed.length) addHist(i, 'modifié : '+changed.join(', '));
-    dbUpd('inter', i); syncPieces(i, oldNum); toast('Fiche modifiée');
+    dbUpd('inter', i); syncPieces(i, oldNum); pushRecent(m.num_machine); toast('Fiche modifiée');
     go('#/courante'); setTimeout(()=>openFiche(i.id), 60);
   } else {
     const q = qs((location.hash.split('/')[3])||'');
@@ -14078,11 +14192,19 @@ function saveFiche(ev, id){
     dbAdd('inter', i); syncPieces(i, null);
     if(q.dem){ const d = DB.dem.find(x=>x.id_demande===q.dem); if(d){ d.statut='Transformée en fiche'; d.num_fiche=i.num_fiche; d.traite_par ||= USER; d.traite_le ||= nowIso(); dbUpd('dem', d); } }
     if(q.real){ const r = DB.real.find(x=>x.id_realisation===q.real); if(r){ r.id_fiche_liee = i.num_fiche; dbUpd('real', r); } }
+    pushRecent(m.num_machine); uploadPhotosFor('Intervention', i.id, m.num_machine);
     toast(MODE==='graph' && !navigator.onLine ? 'Fiche gardée sur l\'appareil : elle partira au retour du réseau' : 'Fiche enregistrée');
     go('#/courante');
   }
 }
 
+/* photos prises dans le formulaire : envoyées après l'enregistrement */
+function uploadPhotosFor(objet, ref, folder, auteur){
+  const photos = DEMPH.slice(); DEMPH = []; if(!photos.length) return;
+  if(MODE!=='graph' || !navigator.onLine){ toast('Photos non envoyées : il faut être connecté (mode OneDrive) pour les envoyer.', true); return; }
+  photos.forEach(async ph=>{ try{ const blob = await (await fetch(ph.dataUrl)).blob(); const file = new File([blob], ph.name, {type:'image/jpeg'}); const up = await uploadFile(file, folder||'Divers');
+    dbAdd('doc', {id_document:stamp('DOC'), objet, ref_objet:ref, type:'Photo', nom:up.name, lien:up.lien, date_ajout:nowIso(), ajoute_par:auteur||USER, commentaire:''}); }catch(e){ console.warn(e); toast('Une photo n\'a pas pu être envoyée : '+e.message, true); } });
+}
 /* ---------- commentaires et documents ---------- */
 function threadBlock(objet, ref){
   if(MISSING.has('com')) return '';
@@ -14290,9 +14412,9 @@ function viewPlanForm(V, id){
   if(!p){ V.innerHTML='<div class="empty">Opération introuvable</div>'; return; }
   OPS = DB.ops.filter(o=>String(o.id_plan)===String(id)).sort((a,b)=>a.ordre-b.ordre).map(o=>({operation:o.operation, obligatoire:o.obligatoire}));
   setTitle(isNew ? 'Nouvelle opération préventive' : 'Modifier l\'opération');
-  V.innerHTML = `${machineDatalist()}<form class="card keep" id="frm" onsubmit="savePlan(event, ${isNew?'null':`'${esc(p.id_plan)}'`})"><div class="card-b form" style="padding-top:18px">
+  V.innerHTML = `<form class="card keep" id="frm" onsubmit="savePlan(event, ${isNew?'null':`'${esc(p.id_plan)}'`})"><div class="card-b form" style="padding-top:18px">
     ${F('Opération / équipement', I('equipement', p.equipement||'', 'text','required'), {w:'w2', req:true})}
-    ${F('Machine (facultatif)', `<input type="text" name="machine" list="dl-mach" value="${esc(machLabel(p.num_machine))}" autocomplete="off">`, {w:'w2'})}
+    ${F('Machine (facultatif)', machField(machLabel(p.num_machine), {recent:false}), {w:'w2'})}
     ${F('Catégorie', S('categorie', L('categorie_prev'), p.categorie, {blank:false}))}
     ${F('Périodicité', S('periodicite', L('periodicite'), p.periodicite, {blank:false}, 'onchange="perDefaults(this.value)"'))}
     ${F('Période (mois)', I('periode_mois', p.periode_mois||PERIODE_MOIS[p.periodicite]||'', 'number','min="0.25" step="any"'))}
@@ -14523,9 +14645,9 @@ function viewDemandeForm(V, mode){
   DEMPH = [];
   setTitle('Signaler une panne');
   const q = qs(RAWSEG[2]);
-  V.innerHTML = `${machineDatalist()}<form class="card keep" id="frm" onsubmit="saveDemande(event)"><div class="card-b form" style="padding-top:18px">
+  V.innerHTML = `<form class="card keep" id="frm" onsubmit="saveDemande(event)"><div class="card-b form" style="padding-top:18px">
     ${F('Demandeur', I('demandeur', USER, 'text','required'), {w:'w2', req:true})}
-    ${F('Machine', `<div class="inline"><input type="text" name="machine" list="dl-mach" autocomplete="off" placeholder="N° ou nom" value="${esc(q.machine?machLabel(q.machine):'')}"><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{const i=document.querySelector('#frm [name=machine]'); i.value=machLabel(n); i.dispatchEvent(new Event('input'));})" title="Scanner la machine">📷</button></div>`, {w:'w2'})}
+    ${F('Machine', `<div class="inline"><div style="flex:1">${machField(q.machine?machLabel(q.machine):'')}</div><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{const i=document.querySelector('#frm [name=machine]'); i.value=machLabel(n); i.dispatchEvent(new Event('input'));})" title="Scanner la machine">📷</button></div>`, {w:'w2'})}
     ${F('Priorité', S('priorite', L('priorite'), 'Normale', {blank:false}))}
     ${F('La machine est-elle arrêtée ?', S('machine_arretee', ['Non','Oui'], 'Non', {blank:false}))}
     ${F('Description du problème', TA('description','', 'required placeholder="Ce qui se passe, depuis quand…"'), {w:'w4', req:true})}
@@ -14536,7 +14658,7 @@ function saveDemande(ev, simple){
   ev.preventDefault(); const f = formData(ev.target); if(!f.description.trim()) return toast('Décris le problème');
   const m = f.machine ? parseMachine(f.machine) : null; if(f.machine && !m) return toast('Machine inconnue');
   dbAdd('dem', {id_demande:stamp('D'), date_demande:nowIso(), demandeur:f.demandeur, num_machine:m?m.num_machine:'', description:f.description.trim(), priorite:f.priorite, machine_arretee:f.machine_arretee, statut:'Nouvelle', num_fiche:'', traite_par:'', traite_le:'', commentaire:''});
-  const d = DB.dem[DB.dem.length-1], mm = m ? `${m.num_machine} ${m.nom_machine}` : 'sans machine';
+  if(m) pushRecent(m.num_machine); const d = DB.dem[DB.dem.length-1], mm = m ? `${m.num_machine} ${m.nom_machine}` : 'sans machine';
   const photos = DEMPH.slice(); DEMPH = [];
   if(photos.length && MODE==='graph' && navigator.onLine) photos.forEach(async ph=>{ try{ const blob = await (await fetch(ph.dataUrl)).blob(); const f = new File([blob], ph.name, {type:'image/jpeg'}); const up = await uploadFile(f, d.num_machine||'Demandes');
       dbAdd('doc', {id_document:stamp('DOC'), objet:'Demande', ref_objet:d.id_demande, type:'Photo', nom:up.name, lien:up.lien, date_ajout:nowIso(), ajoute_par:f.demandeur||USER, commentaire:''}); }catch(e){ console.warn(e); } });
@@ -14754,10 +14876,10 @@ function viewSignaler(V, etat){
   setTitle('Signaler une panne à la maintenance');
   if(etat==='ok'){ V.innerHTML = `<div class="card"><div class="card-b bigok"><div class="ic">✅</div><h2>Demande envoyée</h2><p class="muted">La maintenance est prévenue par mail et la retrouve dans l'appli.</p><a class="btn pri" href="#/signaler">Signaler une autre panne</a></div></div>`; return; }
   const q = qs(RAWSEG[1]||'');
-  V.innerHTML = `${machineDatalist()}<form class="card keep" id="frm" onsubmit="saveDemande(event, true)"><div class="card-b form" style="padding-top:18px">
+  V.innerHTML = `<form class="card keep" id="frm" onsubmit="saveDemande(event, true)"><div class="card-b form" style="padding-top:18px">
     <p class="muted" style="grid-column:span 12;margin:0">Décris le problème : la maintenance reçoit un mail et crée la fiche d'intervention.</p>
     ${F('Votre nom', I('demandeur', USER, 'text','required'), {w:'w4', req:true})}
-    ${F('Machine', `<div class="inline"><input type="text" name="machine" list="dl-mach" autocomplete="off" placeholder="Tape le n° ou le nom, ex. 1.13 ou cloueuse" value="${esc(q.machine?machLabel(q.machine):'')}"><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{const i=document.querySelector('#frm [name=machine]'); i.value=machLabel(n); i.dispatchEvent(new Event('input'));})" title="Scanner la machine">📷</button></div>`, {w:'w4'})}
+    ${F('Machine', `<div class="inline"><div style="flex:1">${machField(q.machine?machLabel(q.machine):'', {recent:false})}</div><button type="button" class="btn" style="flex:none" onclick="scanner(n=>{const i=document.querySelector('#frm [name=machine]'); i.value=machLabel(n); i.dispatchEvent(new Event('input'));})" title="Scanner la machine">📷</button></div>`, {w:'w4'})}
     ${F('La machine est-elle arrêtée ?', S('machine_arretee', ['Non','Oui'], 'Non', {blank:false}), {w:'w2'})}
     ${F('Urgence', S('priorite', L('priorite'), 'Normale', {blank:false}), {w:'w2'})}
     ${F('Qu\'est-ce qui se passe ?', TA('description','', 'required placeholder="Bruit, fuite, pièce cassée, depuis quand…" style="min-height:120px"'), {w:'w4', req:true})}
@@ -15044,8 +15166,11 @@ async function deposerBD3(inp){
 /* =================== Mode d'emploi =================== */
 const aideSections = () => [
  ['Démarrer', `<p>Ouvre l'appli à l'adresse <b>https://estelle-beyria.github.io/suivi-maintenance/appli.html</b>, connecte-toi avec le compte Microsoft, choisis le fichier <b>BD3</b>, puis ton nom dans « Qui êtes-vous ? ». Ton nom est gardé sur l'appareil et sert à tracer qui a saisi quoi.</p>
-  <p>Sur téléphone : menu ⋮ de Chrome › <b>Ajouter à l'écran d'accueil</b> (ou « Installer l'appli ») pour avoir l'icône.</p>`],
- ['Déclarer une panne ou une intervention', `<ol><li><b>Nouvelle fiche</b> (ou scanner le QR code de la machine).</li><li>Machine, type, nature, intervenant(s).</li><li><b>Début</b> : mets l'heure <b>réelle</b> du début de l'arrêt, même si tu saisis plus tard.</li><li><b>État de la machine</b> à la fin de ton passage :<ul><li><b>Remise en service</b> : la fiche est close, l'arrêt va du début à la fin ;</li><li><b>À l'arrêt / HS / Panne</b> : la fiche reste <b>ouverte</b>, la machine est comptée indisponible jusqu'à la clôture ;</li><li><b>Mode dégradé</b> : la fiche reste ouverte, sans indisponibilité.</li></ul></li><li>Description, pièces utilisées (du stock ou hors stock, autant que nécessaire), photos, puis <b>Enregistrer</b>.</li></ol>
+  <p>Sur téléphone : menu ⋮ de Chrome › <b>Ajouter à l'écran d'accueil</b> (ou « Installer l'appli ») pour avoir l'icône.</p>
+  <p><b>Sur téléphone</b>, la barre du bas donne : <b>Accueil</b> (pannes en cours avec le bouton Clôturer, préventif à faire, demandes à traiter) · <b>Pannes</b> (toutes les fiches) · le gros <b>➕</b> (nouvelle fiche directement) · <b>Scanner</b> (QR code d'une machine) · <b>Menu</b> (tous les écrans, préventif, signaler, changer de nom). Le voyant en haut à droite indique si tout est envoyé (vert « À jour ») ou en attente (orange).</p>`],
+ ['Trouver une machine', `<p>Dans le champ <b>Machine</b>, tape <b>le numéro ou le nom</b>, même partiel et sans accents : « 13 », « 13.03 », « raim », « raimann 4 », « scie »… Toutes les machines qui correspondent s'affichent : touche la bonne. Plusieurs mots peuvent se combiner (ex. « raimann limerie »). Les <b>5 dernières machines</b> utilisées sur ton appareil sont proposées en raccourci, et le bouton 📷 scanne le QR code de la machine.</p>`],
+ ['Déclarer une panne ou une intervention', `<ol><li><b>Nouvelle fiche</b> (ou scanner le QR code de la machine).</li><li>Machine, puis on <b>touche</b> les boutons : type, intervenant(s) (Didier, Mayline, Binome…), état de la machine, résultat. La nature reste une liste.</li><li><b>Début</b> : mets l'heure <b>réelle</b> du début de l'arrêt, même si tu saisis plus tard.</li><li><b>État de la machine</b> à la fin de ton passage :<ul><li><b>Remise en service</b> : la fiche est close, l'arrêt va du début à la fin ;</li><li><b>À l'arrêt / HS / Panne</b> : la fiche reste <b>ouverte</b>, la machine est comptée indisponible jusqu'à la clôture ;</li><li><b>Mode dégradé</b> : la fiche reste ouverte, sans indisponibilité.</li></ul></li><li>Description (on peut la <b>dicter</b> avec le micro 🎤 du clavier), <b>photos</b> (📷 directement dans la fiche), pièces utilisées, puis <b>Enregistrer</b>.</li></ol>
+  <p>Les champs rares (priorité, prestation, coût de sous-traitance, temps de chacun) sont rangés dans <b>Plus d'options</b>, et la pièce hors stock dans « + Pièce hors stock ».</p>
   <p>Une machine peut avoir <b>plusieurs pannes ouvertes</b> : chacune se clôture séparément. Tant qu'il en reste une « à l'arrêt », la machine reste en panne.</p>`],
  ['Clôturer une panne', `<p>Accueil ou Maintenance courante › <b>Fiches ouvertes</b> › <b>Clôturer</b>. Indique la date et l'heure où la machine est <b>repartie</b>, mets à jour la description (elle reste modifiable), le temps passé et les pièces. Il n'y a plus de deuxième ligne de remise en service à créer.</p>`],
  ['Long dépannage : le journal', `<p>Dans une fiche ouverte : <b>+ Ajouter une journée</b> (date, intervenant, temps, travaux du jour). La panne reste ouverte ; le temps passé de la fiche devient la somme des journées. Facultatif.</p>`],
